@@ -4,6 +4,17 @@ LedgeKit is the Swift package for authoring Ledge add-ons. It currently supports
 the version-1, one-request executable transport used by Spotify Likes.
 Requires Swift 6 and macOS 14 or later.
 
+## Camera (0.29.0)
+
+Declare `camera` and require API 0.29.0. `PageNode.camera(PageCamera)` shows a live 16:9 preview across the page, like
+a mirror for checking how you look before a call. Ledge owns the camera: the add-on never receives a frame and nothing
+is recorded. The preview starts off and the camera comes on only when the person presses Start Camera on it, and it
+turns off when the page or notch closes, the Mac locks or sleeps, or the add-on stops. Redrawing the same screen keeps a
+live preview running, so a header button can flip `mirrored` without turning the camera off.
+
+`PageCamera.cameraID` picks a camera from `LedgeHost.cameras()`, which lists them without turning any on; nil follows the
+camera macOS prefers. A screen shows at most one camera. macOS asks for camera access the first time someone starts it.
+
 ## Lid Fold (0.28.0)
 
 Turn the fold on with `LedgeHost.configureLidFold(LidFold(followsLid: true, tempo: .duo))` and off with nil.

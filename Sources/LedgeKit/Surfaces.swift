@@ -712,6 +712,9 @@ public indirect enum PageNode: Codable, Sendable, Equatable {
     /// A large value, such as a timer's "24:59", in 30 point digits that roll as they change, in `tint` (nil is
     /// white). At most 20 characters. Needs 0.26.0.
     case display(String, tint: PageTint?)
+    /// A live camera preview, 16:9, across the page's width; see ``PageCamera``. At most one on a screen. Needs 0.29.0
+    /// and `camera`.
+    case camera(PageCamera)
     /// A ring filled part of the way round a picture or symbol; see ``PageRing``. Needs 0.27.0.
     case ring(PageRing)
     /// Text after a small tinted symbol; see ``PageLabel``. Needs 0.27.0.
@@ -927,6 +930,7 @@ extension PageScreen {
         }
         var count = 0
         var editors = 0
+        var cameras = 0
         func walk(_ node: PageNode, depth: Int) throws {
             count += 1
             guard depth <= Surface.maximumDepth else { throw SurfaceValidationError.tooLarge("nesting deeper than \(Surface.maximumDepth)") }
@@ -985,6 +989,9 @@ extension PageScreen {
                 else { throw SurfaceValidationError.invalid("tape \(tape.id)") }
             case let .display(text, _):
                 guard !text.isEmpty, text.count <= 20 else { throw SurfaceValidationError.invalid("display text") }
+            case .camera(let camera):
+                cameras += 1
+                guard cameras <= 1, (camera.cameraID?.count ?? 0) <= 256 else { throw SurfaceValidationError.invalid("camera") }
             case .ring(let ring):
                 if let id = ring.id {
                     guard !id.isEmpty, id.count <= 128, ids.insert(id).inserted else { throw SurfaceValidationError.duplicateID(id) }

@@ -264,6 +264,11 @@ private final class SimulatedHost: @unchecked Sendable {
             }
             report.call(method, detail: "Ledge reads the lid and draws the fold; nothing folds in a check")
             return .bool(true)
+        case LedgeHost.Method.cameras:
+            needs("0.29.0", "Listing cameras")
+            try require(PageCamera.capability)
+            report.call(method, detail: "Ledge lists the Mac's cameras; a check returns one stand-in")
+            return try JSONValue(encoding: [CameraDevice(id: "check-camera", name: "Built-in Camera")])
         case LedgeHost.Method.settingsGet:
             report.call(method)
             return lock.withLock { string("key").flatMap { settings[$0] } ?? .null }
@@ -521,6 +526,7 @@ private final class CheckReport: @unchecked Sendable {
             if page?.screen.content.needsTapeOrTint == true { needs("0.26.0", "A tape, a display or a tinted button") }
             if page?.screen.content.needsRingLabelOrPanel == true { needs("0.27.0", "A ring, a label or a panel on a page") }
             if page?.screen.actions.contains(where: { $0.selected || $0.tint != nil }) == true { needs("0.27.0", "A selected or tinted header button") }
+            if page?.screen.content.hasCamera == true { needs("0.29.0", "A camera on a page") }
         case .activities(let list)?:
             if list.contains(where: { $0.kind != nil || $0.accessibilityValue != nil || $0.importance == .attention }) {
                 needs("0.13.0", "An activity's kind, accessibilityValue or .attention")
