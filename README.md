@@ -4,6 +4,15 @@ LedgeKit is the Swift package for authoring Ledge add-ons. It currently supports
 the version-1, one-request executable transport used by Spotify Likes.
 Requires Swift 6 and macOS 14 or later.
 
+## Lid Fold (0.28.0)
+
+Turn the fold on with `LedgeHost.configureLidFold(LidFold(followsLid: true, tempo: .duo))` and off with nil.
+Declare `lid-fold` and require API 0.28.0. As a MacBook's lid closes, Ledge folds what the screen shows up into
+its top edge, tracking the hinge, and back down as it opens; with `followsLid` off the fold plays on its own at
+`tempo`. Ledge reads the lid angle sensor, captures the screen with Screen Recording and draws the fold. The
+add-on never sees the screen. Configuring is refused on a Mac without a readable sensor; session stop or
+capability revocation turns the fold off. `LedgeHost.playLidFold(_:)` previews it and needs a recent user action.
+
 ## Selection translation (0.24.0)
 
 Configure Ledge's on-device translator with

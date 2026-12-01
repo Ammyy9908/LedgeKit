@@ -251,6 +251,19 @@ private final class SimulatedHost: @unchecked Sendable {
             }
             report.call(method, detail: "Ledge owns the selection and on-device translation card; no text is read in a check")
             return .bool(true)
+        case LedgeHost.Method.configureLidFold, LedgeHost.Method.playLidFold:
+            needs("0.28.0", "Lid Fold")
+            try require(LidFold.capability)
+            if method == LedgeHost.Method.configureLidFold {
+                if let value = object["options"], value != .null { _ = try value.decode(LidFold.self) }
+            } else {
+                guard let tempo = string("tempo"), LidFold.Tempo(rawValue: tempo) != nil else {
+                    throw CLIError("tempo must be duo, brisk or quick.")
+                }
+                guard recent else { throw CLIError("Play the fold only just after the user uses the add-on.") }
+            }
+            report.call(method, detail: "Ledge reads the lid and draws the fold; nothing folds in a check")
+            return .bool(true)
         case LedgeHost.Method.settingsGet:
             report.call(method)
             return lock.withLock { string("key").flatMap { settings[$0] } ?? .null }
