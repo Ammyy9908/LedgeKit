@@ -4,6 +4,16 @@ LedgeKit is the Swift package for authoring Ledge add-ons. It currently supports
 the version-1, one-request executable transport used by Spotify Likes.
 Requires Swift 6 and macOS 14 or later.
 
+## Window previews (0.30.0)
+
+Turn them on with `LedgeHost.configureWindowPreviews(WindowPreviews())` and off with nil. Declare `window-previews`
+and require API 0.30.0. Hovering an app's Dock icon shows its windows as pictures to switch to, close or minimize, and
+holding ⌥ (or ⌃⌥) while pressing Tab steps through every window, or ` for the front app's, with search. The options
+pick which of the two are on, the shortcut, the picture size and whether titles show. Ledge finds the windows with
+Accessibility, draws them with Screen Recording and switches; the add-on never sees a window, its title or its
+picture. Configuring is refused when another app owns the shortcut; session stop or capability revocation turns
+the previews off.
+
 ## Camera (0.29.0)
 
 Declare `camera` and require API 0.29.0. `PageNode.camera(PageCamera)` shows a live 16:9 preview across the page, like

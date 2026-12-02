@@ -269,6 +269,12 @@ private final class SimulatedHost: @unchecked Sendable {
             try require(PageCamera.capability)
             report.call(method, detail: "Ledge lists the Mac's cameras; a check returns one stand-in")
             return try JSONValue(encoding: [CameraDevice(id: "check-camera", name: "Built-in Camera")])
+        case LedgeHost.Method.configureWindowPreviews:
+            needs("0.30.0", "Window previews")
+            try require(WindowPreviews.capability)
+            if let value = object["options"], value != .null { _ = try value.decode(WindowPreviews.self) }
+            report.call(method, detail: "Ledge finds and draws the windows; no window is read in a check")
+            return .bool(true)
         case LedgeHost.Method.settingsGet:
             report.call(method)
             return lock.withLock { string("key").flatMap { settings[$0] } ?? .null }
