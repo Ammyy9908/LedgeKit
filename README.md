@@ -4,6 +4,17 @@ LedgeKit is the Swift package for authoring Ledge add-ons. It currently supports
 the version-1, one-request executable transport used by Spotify Likes.
 Requires Swift 6 and macOS 14 or later.
 
+## Window Snap (0.31.0)
+
+Turn it on with `LedgeHost.configureWindowSnap(WindowSnap())` and off with nil. Declare `window-snap` and require API
+0.31.0. ⌃⌥ (or ⌃⌥⌘) with the arrows, U I J K, D F G, E T, Return, C and Delete puts the front window in a half,
+quarter, third or two-thirds of its screen, maximizes, centres or restores it; pressing a half again moves it to the
+next display. Holding the drag keys and dragging anywhere in a window, or dragging it by its title bar when
+`titleBarSnap` is on, snaps it at a screen's edges and corners, with an outline while dragging. `gap` and `reserved`
+space the windows. The call returns the shortcuts another shortcut already uses; the rest work. Ledge moves the
+windows with Accessibility and the add-on never sees one. Out-of-range options are refused; session stop or
+capability revocation turns it off.
+
 ## Window previews (0.30.0)
 
 Turn them on with `LedgeHost.configureWindowPreviews(WindowPreviews())` and off with nil. Declare `window-previews`

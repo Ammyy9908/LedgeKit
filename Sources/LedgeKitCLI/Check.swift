@@ -275,6 +275,12 @@ private final class SimulatedHost: @unchecked Sendable {
             if let value = object["options"], value != .null { _ = try value.decode(WindowPreviews.self) }
             report.call(method, detail: "Ledge finds and draws the windows; no window is read in a check")
             return .bool(true)
+        case LedgeHost.Method.configureWindowSnap:
+            needs("0.31.0", "Window Snap")
+            try require(WindowSnap.capability)
+            if let value = object["options"], value != .null { try value.decode(WindowSnap.self).validate() }
+            report.call(method, detail: "Ledge moves windows; nothing moves in a check")
+            return try JSONValue(encoding: WindowSnap.Status())
         case LedgeHost.Method.settingsGet:
             report.call(method)
             return lock.withLock { string("key").flatMap { settings[$0] } ?? .null }
