@@ -226,7 +226,7 @@ public enum AddOnCapability {
     public static let known: Set<String> = ["spotify-library", "notification-banners", "apple-music-queue", "apple-music-controls",
                                             "clipboard-write", "hud", "notch-control", "terminal", "insert-text",
                                             "shared-files", "shelf-add", "questions", "local-network", "selection-translation",
-                                            "lid-fold", "camera", "window-previews", "window-snap"]
+                                            "lid-fold", "camera", "window-previews", "window-snap", "voice-transcribe"]
 
     public static func isWellFormed(_ name: String) -> Bool {
         (1...64).contains(name.count) && name.allSatisfy { $0.isASCII && ($0.isLowercase || $0.isNumber || $0 == "-") }

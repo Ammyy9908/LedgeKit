@@ -4,6 +4,17 @@ LedgeKit is the Swift package for authoring Ledge add-ons. It currently supports
 the version-1, one-request executable transport used by Spotify Likes.
 Requires Swift 6 and macOS 14 or later.
 
+## Voice Transcribe (0.32.0)
+
+Turn it on with `LedgeHost.configureVoiceTranscribe(VoiceTranscribe())` and off with nil. Declare `voice-transcribe`
+and require API 0.32.0; it needs macOS 26. A shortcut (⌃⌥⌘Space or ⌃⌥V) starts dictating and finishes, or a key
+(right ⌥, right ⌘ or Fn) is held while talking; Escape drops what was said. Ledge shows the newest words in the notch,
+then types the text where the person is, or copies it when there's nowhere to type. `language` picks one of
+`Status.languages`, nil for the Mac's own; `spaceAfter` types a space after each dictation. The call says whether
+the shortcut is taken. Ledge transcribes on the Mac with Apple's dictation model; the add-on never hears the audio or
+sees the text. Invalid options, an unknown language and older macOS are refused; session stop or capability
+revocation turns it off.
+
 ## Window Snap (0.31.0)
 
 Turn it on with `LedgeHost.configureWindowSnap(WindowSnap())` and off with nil. Declare `window-snap` and require API
