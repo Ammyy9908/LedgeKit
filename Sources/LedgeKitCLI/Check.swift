@@ -281,6 +281,12 @@ private final class SimulatedHost: @unchecked Sendable {
             if let value = object["options"], value != .null { try value.decode(WindowSnap.self).validate() }
             report.call(method, detail: "Ledge moves windows; nothing moves in a check")
             return try JSONValue(encoding: WindowSnap.Status())
+        case LedgeHost.Method.configureVoiceTranscribe:
+            needs("0.32.0", "Voice Transcribe")
+            try require(VoiceTranscribe.capability)
+            if let value = object["options"], value != .null { try value.decode(VoiceTranscribe.self).validate() }
+            report.call(method, detail: "Ledge listens and types; nothing is heard in a check")
+            return try JSONValue(encoding: VoiceTranscribe.Status(languages: ["en-US", "en-GB", "en-IN"]))
         case LedgeHost.Method.settingsGet:
             report.call(method)
             return lock.withLock { string("key").flatMap { settings[$0] } ?? .null }
