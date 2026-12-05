@@ -284,9 +284,20 @@ private final class SimulatedHost: @unchecked Sendable {
         case LedgeHost.Method.configureVoiceTranscribe:
             needs("0.32.0", "Voice Transcribe")
             try require(VoiceTranscribe.capability)
-            if let value = object["options"], value != .null { try value.decode(VoiceTranscribe.self).validate() }
+            if let value = object["options"], value != .null {
+                let options = try value.decode(VoiceTranscribe.self)
+                try options.validate()
+                if !options.vocabulary.isEmpty { needs("0.33.0", "Voice Transcribe's vocabulary") }
+                if options.engine != .apple { needs("0.33.0", "Voice Transcribe's \(options.engine) engine") }
+            }
             report.call(method, detail: "Ledge listens and types; nothing is heard in a check")
             return try JSONValue(encoding: VoiceTranscribe.Status(languages: ["en-US", "en-GB", "en-IN"]))
+        case LedgeHost.Method.voiceTranscribeStatus:
+            needs("0.33.0", "Voice Transcribe's status")
+            try require(VoiceTranscribe.capability)
+            report.call(method, detail: "no model downloads in a check")
+            return try JSONValue(encoding: VoiceTranscribe.Status(languages: ["en-US", "en-GB", "en-IN"],
+                                                                   model: .init(state: .ready, bytes: 480_000_000)))
         case LedgeHost.Method.settingsGet:
             report.call(method)
             return lock.withLock { string("key").flatMap { settings[$0] } ?? .null }

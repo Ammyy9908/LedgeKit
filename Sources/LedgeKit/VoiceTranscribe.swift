@@ -2,7 +2,7 @@ import Foundation
 
 /// Voice Transcribe: dictate into any app. A shortcut starts and finishes, or a key is held while talking; Ledge shows
 /// the words in the notch and types them where the person is, or copies them when there's nowhere to type. Needs
-/// LedgeKit 0.32.0, `voice-transcribe` and macOS 26. Ledge listens and transcribes on the Mac with Apple's dictation
+/// LedgeKit 0.32.0 (0.33.0 for `vocabulary`), `voice-transcribe` and macOS 26. Ledge listens and transcribes on the Mac with Apple's dictation
 /// model; the add-on only picks the options and never hears the audio or sees the text. Ledge drops the options when
 /// the session ends or the capability is revoked.
 public struct VoiceTranscribe: Codable, Sendable, Equatable {
@@ -17,6 +17,17 @@ public struct VoiceTranscribe: Codable, Sendable, Equatable {
         case controlOptionV
     }
 
+    /// What turns speech into text, all on the Mac. Parakeet and Whisper download a model the first time they're
+    /// picked (`Status.model` says how far along); until it's ready Ledge uses Apple's. Since LedgeKit 0.33.0.
+    public enum Engine: String, Codable, Sendable, CaseIterable {
+        /// Apple's dictation model: built in, shows words as they're heard, 54 languages. Ignores `vocabulary`.
+        case apple
+        /// NVIDIA's Parakeet TDT v3: fast, 25 European languages detected on its own, and `vocabulary`.
+        case parakeet
+        /// OpenAI's Whisper large-v3 turbo: about 99 languages, and `vocabulary`. The slowest to finish.
+        case whisper
+    }
+
     /// A key held while talking; letting go finishes. A quick tap, or another key while holding, does nothing.
     public enum HoldKey: String, Codable, Sendable, CaseIterable {
         case off, rightOption, rightCommand, fn
@@ -28,13 +39,36 @@ public struct VoiceTranscribe: Codable, Sendable, Equatable {
     public var language: String?
     /// Types a space after each dictation, so the next one doesn't run into it.
     public var spaceAfter: Bool
+    /// Since LedgeKit 0.33.0.
+    public var engine: Engine
+    /// Words and names to spell this way, like "Ledge" or "Sumit", which Parakeet and Whisper favour when they hear
+    /// them. At most ``maximumWords``, each up to ``maximumWordLength`` characters. Since LedgeKit 0.33.0.
+    public var vocabulary: [String]
+
+    public static let maximumWords = 100
+    public static let maximumWordLength = 50
 
     public init(shortcut: Shortcut = .controlOptionCommandSpace, holdKey: HoldKey = .rightOption,
-                language: String? = nil, spaceAfter: Bool = true) {
+                language: String? = nil, spaceAfter: Bool = true, engine: Engine = .apple, vocabulary: [String] = []) {
         self.shortcut = shortcut
         self.holdKey = holdKey
         self.language = language
         self.spaceAfter = spaceAfter
+        self.engine = engine
+        self.vocabulary = vocabulary
+    }
+
+    private enum CodingKeys: String, CodingKey { case shortcut, holdKey, language, spaceAfter, engine, vocabulary }
+
+    // Options from before 0.33.0 have no engine or vocabulary.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(shortcut: try c.decode(Shortcut.self, forKey: .shortcut),
+                  holdKey: try c.decode(HoldKey.self, forKey: .holdKey),
+                  language: try c.decodeIfPresent(String.self, forKey: .language),
+                  spaceAfter: try c.decode(Bool.self, forKey: .spaceAfter),
+                  engine: try c.decodeIfPresent(Engine.self, forKey: .engine) ?? .apple,
+                  vocabulary: try c.decodeIfPresent([String].self, forKey: .vocabulary) ?? [])
     }
 
     public func validate() throws {
@@ -44,24 +78,58 @@ public struct VoiceTranscribe: Codable, Sendable, Equatable {
                 throw SurfaceValidationError.invalid("voice transcribe language: an identifier like en-IN")
             }
         }
+        guard vocabulary.count <= Self.maximumWords else {
+            throw SurfaceValidationError.tooLarge("voice transcribe vocabulary: over \(Self.maximumWords) words")
+        }
+        for word in vocabulary {
+            guard (1...Self.maximumWordLength).contains(word.count),
+                  word.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && !CharacterSet.newlines.contains($0) })
+            else { throw SurfaceValidationError.invalid("voice transcribe vocabulary: 1–\(Self.maximumWordLength) characters on one line") }
+        }
     }
 
     /// What Ledge made of the options.
     public struct Status: Codable, Sendable, Equatable {
         /// The shortcut, like "⌃⌥V", when another shortcut already uses it. Holding the key still works.
         public var takenShortcut: String?
-        /// The languages Ledge can dictate on this Mac, as identifiers like "en-IN", for a picker.
+        /// The languages Ledge can dictate on this Mac, as identifiers like "en-IN", for a picker. Apple's; Whisper
+        /// takes these too, and Parakeet picks its own.
         public var languages: [String]
+        /// The engine's model, for Parakeet and Whisper; nil for Apple's. Since LedgeKit 0.33.0.
+        public var model: Model?
 
-        public init(takenShortcut: String? = nil, languages: [String] = []) {
+        public init(takenShortcut: String? = nil, languages: [String] = [], model: Model? = nil) {
             self.takenShortcut = takenShortcut
             self.languages = languages
+            self.model = model
+        }
+    }
+
+    /// Where the engine's model is. Until it's ready, dictation uses Apple's engine.
+    public struct Model: Codable, Sendable, Equatable {
+        public enum State: String, Codable, Sendable {
+            case downloading, ready, failed
+        }
+        public var state: State
+        /// 0 to 1 while downloading.
+        public var progress: Double?
+        /// Why it failed, in a sentence.
+        public var problem: String?
+        /// The download's size in bytes, roughly, to show before and while it downloads.
+        public var bytes: Int64?
+
+        public init(state: State, progress: Double? = nil, problem: String? = nil, bytes: Int64? = nil) {
+            self.state = state
+            self.progress = progress
+            self.problem = problem
+            self.bytes = bytes
         }
     }
 }
 
 extension LedgeHost.Method {
     public static let configureVoiceTranscribe = "ledge.voiceTranscribe.configure"
+    public static let voiceTranscribeStatus = "ledge.voiceTranscribe.status"
 }
 
 extension LedgeHost {
@@ -74,5 +142,11 @@ extension LedgeHost {
         if let options { try options.validate() }
         let value = try options.map { try JSONValue(encoding: $0) } ?? .null
         return try await call(Method.configureVoiceTranscribe, ["options": value]).decode(VoiceTranscribe.Status.self)
+    }
+
+    /// The same answer as the last `configureVoiceTranscribe`, with the model's progress now. Call it every second
+    /// or so while the settings page shows a download. Requires `voice-transcribe` and LedgeKit 0.33.0.
+    public static func voiceTranscribeStatus() async throws -> VoiceTranscribe.Status {
+        try await call(Method.voiceTranscribeStatus, [:]).decode(VoiceTranscribe.Status.self)
     }
 }
