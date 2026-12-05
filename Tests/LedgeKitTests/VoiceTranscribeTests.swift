@@ -45,3 +45,15 @@ import Testing
     #expect(throws: SurfaceValidationError.self) { try VoiceTranscribe(vocabulary: [String(repeating: "a", count: 51)]).validate() }
     #expect(throws: SurfaceValidationError.self) { try VoiceTranscribe(vocabulary: (0...100).map { "w\($0)" }).validate() }
 }
+
+@Test func voiceTranscribeStatisticsWorkOutSpeedAndTimeSavedAndOldStatusesHaveNone() throws {
+    let stats = VoiceTranscribe.Statistics(words: 11, seconds: 5.24, dictations: 1)
+    #expect(Int(stats.wordsPerMinute!.rounded()) == 126)
+    #expect(Int(stats.secondsSaved().rounded()) == 11)  // 16.5 s to type at 40 a minute, less 5.2 s talking
+    #expect(VoiceTranscribe.Statistics().wordsPerMinute == nil)
+    #expect(VoiceTranscribe.Statistics(words: 2, seconds: 30).secondsSaved() == 0)
+    let old = try JSONDecoder().decode(VoiceTranscribe.Status.self, from: Data(#"{"languages":["en-US"]}"#.utf8))
+    #expect(old.statistics == nil)
+    let status = VoiceTranscribe.Status(statistics: stats)
+    #expect(try JSONDecoder().decode(VoiceTranscribe.Status.self, from: JSONEncoder().encode(status)) == status)
+}
