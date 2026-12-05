@@ -10,7 +10,10 @@ Turn it on with `LedgeHost.configureVoiceTranscribe(VoiceTranscribe())` and off 
 and require API 0.32.0; it needs macOS 26. A shortcut (⌃⌥⌘Space or ⌃⌥V) starts dictating and finishes, or a key
 (right ⌥, right ⌘ or Fn) is held while talking; Escape drops what was said. Ledge shows the newest words in the notch,
 then types the text where the person is, or copies it when there's nowhere to type. `language` picks one of
-`Status.languages`, nil for the Mac's own; `spaceAfter` types a space after each dictation. The call says whether
+`Status.languages`, nil for the Mac's own; `spaceAfter` types a space after each dictation. Since 0.33.0, `engine`
+picks Apple's model, Parakeet or Whisper; the last two download a model the first time (`Status.model`, polled with
+`LedgeHost.voiceTranscribeStatus()` while it shows) and use Apple's until it's ready. They also take `vocabulary`, up to
+100 words and names (each up to 50 characters) to spell that way. The call says whether
 the shortcut is taken. Ledge transcribes on the Mac with Apple's dictation model; the add-on never hears the audio or
 sees the text. Invalid options, an unknown language and older macOS are refused; session stop or capability
 revocation turns it off.
