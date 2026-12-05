@@ -86,11 +86,15 @@ public struct SettingsSection: Codable, Sendable, Equatable {
     /// A grey note under the card.
     public var footer: String?
     public var rows: [SettingsRow]
-    public init(_ id: String, title: String? = nil, footer: String? = nil, rows: [SettingsRow]) {
+    /// A picker drawn as segments at the end of the title, like Overview | Activity: 2 to 4 options, sending
+    /// `picked` like any picker. Needs a title. Needs 0.34.0.
+    public var accessory: SettingsRow?
+    public init(_ id: String, title: String? = nil, footer: String? = nil, rows: [SettingsRow], accessory: SettingsRow? = nil) {
         self.id = id
         self.title = title
         self.footer = footer
         self.rows = rows
+        self.accessory = accessory
     }
 }
 
@@ -142,7 +146,27 @@ public struct SettingsRow: Codable, Sendable, Equatable {
         /// Ledge's own sign-in for an account it manages, such as `spotify`. The credentials stay in Ledge;
         /// the add-on uses the account through `LedgeHost.request`. Needs LedgeKit 0.7.0.
         case account(provider: String)
+        /// Up to four numbers side by side, each under its label, like "Words per minute 126". The row's title
+        /// isn't shown. Needs 0.34.0.
+        case figures(items: [Figure])
+        /// Days as a grid of squares, a column a week, shaded by each day's count: `counts` oldest first, up to a
+        /// year (371 days), ending on `lastDay` ("2026-12-05"). The row's title isn't shown. Needs 0.34.0.
+        case activity(counts: [Double], lastDay: String)
     }
+
+    /// A labelled number in a `figures` row.
+    public struct Figure: Codable, Sendable, Equatable {
+        public var title: String
+        /// Short, like "126" or "11 sec": up to 20 characters.
+        public var value: String
+        public init(_ title: String, _ value: String) {
+            self.title = title
+            self.value = value
+        }
+    }
+
+    public static let maximumFigures = 4
+    public static let maximumActivityDays = 371
 
     public struct Option: Codable, Sendable, Equatable {
         public var id: String
@@ -174,14 +198,20 @@ public struct SettingsRow: Codable, Sendable, Equatable {
     public static func link(_ id: String, _ title: String, url: String) -> SettingsRow {
         SettingsRow(id, title: title, control: .link(url: url))
     }
-    public static func value(_ id: String, _ title: String, _ text: String) -> SettingsRow {
-        SettingsRow(id, title: title, control: .value(text: text))
+    public static func value(_ id: String, _ title: String, _ text: String, detail: String? = nil) -> SettingsRow {
+        SettingsRow(id, title: title, detail: detail, control: .value(text: text))
     }
     public static func note(_ id: String, _ text: String) -> SettingsRow {
         SettingsRow(id, title: text, control: .note)
     }
     public static func account(_ id: String, _ title: String, provider: String) -> SettingsRow {
         SettingsRow(id, title: title, control: .account(provider: provider))
+    }
+    public static func figures(_ id: String, _ items: [Figure]) -> SettingsRow {
+        SettingsRow(id, title: "", control: .figures(items: items))
+    }
+    public static func activity(_ id: String, counts: [Double], lastDay: String) -> SettingsRow {
+        SettingsRow(id, title: "", control: .activity(counts: counts, lastDay: lastDay))
     }
 }
 
@@ -823,6 +853,13 @@ extension SettingsPage {
             guard ids.insert("section:" + section.id).inserted else { throw SurfaceValidationError.duplicateID(section.id) }
             try checkText(section.title)
             try checkText(section.footer)
+            if let accessory = section.accessory {
+                guard section.title != nil, case let .picker(options, selected) = accessory.control, (2...4).contains(options.count),
+                      options.contains(where: { $0.id == selected }), Set(options.map(\.id)).count == options.count,
+                      options.allSatisfy({ !$0.title.isEmpty && $0.title.count <= 30 })
+                else { throw SurfaceValidationError.invalid("accessory of \(section.id)") }
+                guard ids.insert(accessory.id).inserted else { throw SurfaceValidationError.duplicateID(accessory.id) }
+            }
             for row in section.rows {
                 rows += 1
                 guard ids.insert(row.id).inserted else { throw SurfaceValidationError.duplicateID(row.id) }
@@ -851,6 +888,17 @@ extension SettingsPage {
                     try checkText(text)
                 case let .account(provider):
                     guard !provider.isEmpty, provider.count <= 64 else { throw SurfaceValidationError.invalid("account \(row.id)") }
+                case let .figures(items):
+                    guard (1...SettingsRow.maximumFigures).contains(items.count),
+                          items.allSatisfy({ !$0.title.isEmpty && $0.title.count <= 40 && !$0.value.isEmpty && $0.value.count <= 20 })
+                    else { throw SurfaceValidationError.invalid("figures \(row.id)") }
+                case let .activity(counts, lastDay):
+                    let day = DateFormatter()
+                    day.dateFormat = "yyyy-MM-dd"
+                    day.locale = Locale(identifier: "en_US_POSIX")
+                    guard (1...SettingsRow.maximumActivityDays).contains(counts.count), counts.allSatisfy({ $0.isFinite && $0 >= 0 }),
+                          day.date(from: lastDay) != nil
+                    else { throw SurfaceValidationError.invalid("activity \(row.id)") }
                 default:
                     break
                 }

@@ -97,11 +97,52 @@ public struct VoiceTranscribe: Codable, Sendable, Equatable {
         public var languages: [String]
         /// The engine's model, for Parakeet and Whisper; nil for Apple's. Since LedgeKit 0.33.0.
         public var model: Model?
+        /// Totals of every dictation so far, counted by Ledge; nil from Ledge before LedgeKit 0.34.0.
+        public var statistics: Statistics?
 
-        public init(takenShortcut: String? = nil, languages: [String] = [], model: Model? = nil) {
+        public init(takenShortcut: String? = nil, languages: [String] = [], model: Model? = nil, statistics: Statistics? = nil) {
             self.takenShortcut = takenShortcut
             self.languages = languages
             self.model = model
+            self.statistics = statistics
+        }
+    }
+
+    /// How much has been dictated: counts only, kept by Ledge on the Mac. Since LedgeKit 0.34.0.
+    public struct Statistics: Codable, Sendable, Equatable {
+        /// Words typed or copied from dictation.
+        public var words: Int
+        /// Time spent talking, from start to finish of each dictation, in seconds.
+        public var seconds: Double
+        public var dictations: Int
+        /// The same counts for each day with a dictation, oldest first, for the last year at most
+        /// (``maximumDays``), to show a period or a grid of days.
+        public var days: [Day]
+
+        public static let maximumDays = 371
+
+        public init(words: Int = 0, seconds: Double = 0, dictations: Int = 0, days: [Day] = []) {
+            (self.words, self.seconds, self.dictations, self.days) = (words, seconds, dictations, days)
+        }
+
+        /// One day's dictation on the Mac's calendar.
+        public struct Day: Codable, Sendable, Equatable {
+            /// Like "2026-12-05".
+            public var date: String
+            public var words: Int
+            public var seconds: Double
+            public var dictations: Int
+            public init(date: String, words: Int = 0, seconds: Double = 0, dictations: Int = 0) {
+                (self.date, self.words, self.seconds, self.dictations) = (date, words, seconds, dictations)
+            }
+        }
+
+        /// Words a minute while talking, or nil before anything was said.
+        public var wordsPerMinute: Double? { seconds > 0 ? Double(words) / seconds * 60 : nil }
+
+        /// Seconds saved against typing the same words at `typingWordsPerMinute`, never below zero.
+        public func secondsSaved(typingWordsPerMinute: Double = 40) -> Double {
+            max(0, Double(words) / typingWordsPerMinute * 60 - seconds)
         }
     }
 
@@ -144,8 +185,9 @@ extension LedgeHost {
         return try await call(Method.configureVoiceTranscribe, ["options": value]).decode(VoiceTranscribe.Status.self)
     }
 
-    /// The same answer as the last `configureVoiceTranscribe`, with the model's progress now. Call it every second
-    /// or so while the settings page shows a download. Requires `voice-transcribe` and LedgeKit 0.33.0.
+    /// The same answer as the last `configureVoiceTranscribe`, with the model's progress and the statistics now. Call
+    /// it every second or so while the settings page shows a download, and when the page shows again. Requires
+    /// `voice-transcribe` and LedgeKit 0.33.0 (0.34.0 for `statistics`).
     public static func voiceTranscribeStatus() async throws -> VoiceTranscribe.Status {
         try await call(Method.voiceTranscribeStatus, [:]).decode(VoiceTranscribe.Status.self)
     }

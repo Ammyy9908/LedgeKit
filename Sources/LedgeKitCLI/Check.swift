@@ -297,7 +297,9 @@ private final class SimulatedHost: @unchecked Sendable {
             try require(VoiceTranscribe.capability)
             report.call(method, detail: "no model downloads in a check")
             return try JSONValue(encoding: VoiceTranscribe.Status(languages: ["en-US", "en-GB", "en-IN"],
-                                                                   model: .init(state: .ready, bytes: 480_000_000)))
+                                                                   model: .init(state: .ready, bytes: 480_000_000),
+                                                                   statistics: .init(words: 1_250, seconds: 600, dictations: 40,
+                                                                                     days: [.init(date: "2026-12-04", words: 1_250, seconds: 600, dictations: 40)])))
         case LedgeHost.Method.settingsGet:
             report.call(method)
             return lock.withLock { string("key").flatMap { settings[$0] } ?? .null }
@@ -565,6 +567,11 @@ private final class CheckReport: @unchecked Sendable {
             if page.keywords != nil || page.sections.contains(where: { $0.rows.contains { $0.confirm != nil } }) {
                 needs("0.13.0", "A settings page's keywords or confirmed buttons")
             }
+            if page.sections.contains(where: { section in
+                section.accessory != nil || section.rows.contains {
+                    switch $0.control { case .figures, .activity: true; default: false }
+                }
+            }) { needs("0.34.0", "Figures, an activity grid or a section's segments") }
         case .lockScreenRow?, .menuBarTiles?: needs("0.11.0", "Lock screen rows and menu bar tiles")
         case .widgets(let list)?:
             if list.contains(where: { $0.size != .small }) { needs("0.15.0", "A medium or large widget") }

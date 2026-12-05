@@ -243,3 +243,23 @@ func everyWidgetSizeRoundTrips(size: Widget.Size) throws {
     #expect(throws: (any Error).self) { try AddOnShortcut.validate([AddOnShortcut("a", title: "A", key: "MM")]) }
     #expect(throws: (any Error).self) { try AddOnShortcut.validate(list + list) }
 }
+
+@Test func settingsPagesTakeFiguresAnActivityGridAndSegmentsOnlyWithinLimits() throws {
+    let segments = SettingsRow.picker("view", "View", options: [.init("overview", "Overview"), .init("activity", "Activity")], selected: "overview")
+    let page = SettingsPage([SettingsSection("stats", title: "Statistics", rows: [
+        .figures("figures", [.init("Words per minute", "126"), .init("Time saved", "11 sec"), .init("Total words", "11")]),
+        .activity("grid", counts: [0, 3, 12], lastDay: "2026-12-05"),
+    ], accessory: segments)])
+    try page.validate()
+    #expect(try JSONDecoder().decode(SettingsPage.self, from: JSONEncoder().encode(page)) == page)
+    let bad: [SettingsPage] = [
+        SettingsPage([SettingsSection("a", rows: [], accessory: segments)]),  // no title
+        SettingsPage([SettingsSection("a", title: "A", rows: [], accessory: .toggle("t", "T", isOn: true))]),
+        SettingsPage([SettingsSection("a", rows: [.figures("f", [])])]),
+        SettingsPage([SettingsSection("a", rows: [.figures("f", Array(repeating: .init("A", "1"), count: 5))])]),
+        SettingsPage([SettingsSection("a", rows: [.activity("g", counts: [-1], lastDay: "2026-12-05")])]),
+        SettingsPage([SettingsSection("a", rows: [.activity("g", counts: Array(repeating: 1, count: 372), lastDay: "2026-12-05")])]),
+        SettingsPage([SettingsSection("a", rows: [.activity("g", counts: [1], lastDay: "yesterday")])]),
+    ]
+    for page in bad { #expect(throws: SurfaceValidationError.self) { try page.validate() } }
+}
