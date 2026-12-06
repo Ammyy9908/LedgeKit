@@ -57,3 +57,10 @@ import Testing
     let status = VoiceTranscribe.Status(statistics: stats)
     #expect(try JSONDecoder().decode(VoiceTranscribe.Status.self, from: JSONEncoder().encode(status)) == status)
 }
+
+@Test func voiceTranscribeModelsCanBeNotInstalledAndActionsAreNamed() throws {
+    let status = VoiceTranscribe.Status(model: .init(state: .notInstalled, bytes: 600_000_000))
+    #expect(try JSONDecoder().decode(VoiceTranscribe.Status.self, from: JSONEncoder().encode(status)) == status)
+    #expect(VoiceTranscribe.ModelAction(rawValue: "download") == .download && VoiceTranscribe.ModelAction(rawValue: "delete") == .delete)
+    #expect(LedgeHost.Method.voiceTranscribeModel == "ledge.voiceTranscribe.model")
+}

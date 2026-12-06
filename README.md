@@ -13,7 +13,9 @@ then types the text where the person is, or copies it when there's nowhere to ty
 `Status.languages`, nil for the Mac's own; `spaceAfter` types a space after each dictation. Since 0.33.0, `engine`
 picks Apple's model, Parakeet or Whisper; the last two download a model the first time (`Status.model`, polled with
 `LedgeHost.voiceTranscribeStatus()` while it shows) and use Apple's until it's ready. They also take `vocabulary`, up to
-100 words and names (each up to 50 characters) to spell that way. Since 0.34.0, `Status.statistics` totals the words,
+100 words and names (each up to 50 characters) to spell that way. Since 0.35.0, Ledge downloads a model only when the add-on asks with
+`LedgeHost.voiceTranscribeModel(.download)` right after the person uses a control, and only once they agree in Ledge's
+own alert; until then `Status.model` is `notInstalled`. `.delete` removes it. Since 0.34.0, `Status.statistics` totals the words,
 talking time and dictations so far (counts only), with words a minute and time saved against typing. The call says whether
 the shortcut is taken. Ledge transcribes on the Mac with Apple's dictation model; the add-on never hears the audio or
 sees the text. Invalid options, an unknown language and older macOS are refused; session stop or capability
