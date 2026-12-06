@@ -300,6 +300,15 @@ private final class SimulatedHost: @unchecked Sendable {
                                                                    model: .init(state: .ready, bytes: 480_000_000),
                                                                    statistics: .init(words: 1_250, seconds: 600, dictations: 40,
                                                                                      days: [.init(date: "2026-12-04", words: 1_250, seconds: 600, dictations: 40)])))
+        case LedgeHost.Method.voiceTranscribeModel:
+            needs("0.35.0", "Downloading or deleting Voice Transcribe's model")
+            try require(VoiceTranscribe.capability)
+            let action = string("action").flatMap(VoiceTranscribe.ModelAction.init(rawValue:))
+            guard let action else { throw CLIError("Say download or delete.") }
+            if action == .download && !recent { report.problem("It asked to download a model without the user just using a control. Ledge would refuse it.") }
+            report.call(method, detail: action == .download ? "Ledge would ask the user first; nothing downloads in a check" : "nothing to delete in a check")
+            return try JSONValue(encoding: VoiceTranscribe.Status(languages: ["en-US", "en-GB", "en-IN"],
+                                                                   model: .init(state: action == .download ? .ready : .notInstalled)))
         case LedgeHost.Method.settingsGet:
             report.call(method)
             return lock.withLock { string("key").flatMap { settings[$0] } ?? .null }

@@ -149,7 +149,11 @@ public struct VoiceTranscribe: Codable, Sendable, Equatable {
     /// Where the engine's model is. Until it's ready, dictation uses Apple's engine.
     public struct Model: Codable, Sendable, Equatable {
         public enum State: String, Codable, Sendable {
+            /// Downloading, or loading from disk when `progress` is nil.
             case downloading, ready, failed
+            /// Not on this Mac. Ledge downloads a model only when asked with `voiceTranscribeModel(.download)`, after
+            /// the person agrees in Ledge's own alert. Since LedgeKit 0.35.0; Ledge says `failed` to older add-ons.
+            case notInstalled
         }
         public var state: State
         /// 0 to 1 while downloading.
@@ -171,6 +175,18 @@ public struct VoiceTranscribe: Codable, Sendable, Equatable {
 extension LedgeHost.Method {
     public static let configureVoiceTranscribe = "ledge.voiceTranscribe.configure"
     public static let voiceTranscribeStatus = "ledge.voiceTranscribe.status"
+    public static let voiceTranscribeModel = "ledge.voiceTranscribe.model"
+}
+
+extension VoiceTranscribe {
+    /// What to do with the chosen engine's model. Since LedgeKit 0.35.0.
+    public enum ModelAction: String, Codable, Sendable {
+        /// Ledge first asks the person, in its own alert naming the model, its size, where it comes from and its
+        /// licence; only then it downloads. Asking again over a model that's there downloads it afresh.
+        case download
+        /// Removes the model from the Mac; dictation uses Apple's engine until it's downloaded again.
+        case delete
+    }
 }
 
 extension LedgeHost {
@@ -190,5 +206,13 @@ extension LedgeHost {
     /// `voice-transcribe` and LedgeKit 0.33.0 (0.34.0 for `statistics`).
     public static func voiceTranscribeStatus() async throws -> VoiceTranscribe.Status {
         try await call(Method.voiceTranscribeStatus, [:]).decode(VoiceTranscribe.Status.self)
+    }
+
+    /// Downloads or deletes the chosen engine's model (Parakeet or Whisper), answering with the status. A download is
+    /// only asked for right after the person uses one of the add-on's controls, and Ledge asks them before it starts;
+    /// if they say no, the status comes back unchanged. Requires `voice-transcribe` and LedgeKit 0.35.0.
+    @discardableResult
+    public static func voiceTranscribeModel(_ action: VoiceTranscribe.ModelAction) async throws -> VoiceTranscribe.Status {
+        try await call(Method.voiceTranscribeModel, ["action": .string(action.rawValue)]).decode(VoiceTranscribe.Status.self)
     }
 }
