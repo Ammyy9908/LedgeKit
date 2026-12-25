@@ -5,10 +5,10 @@ import Testing
 @Test func selectionActionsRoundTripAndKeepTheButtonOrder() throws {
     #expect(AddOnCapability.known.contains(SelectionActions.capability))
     try SelectionActions().validate()
-    let options = SelectionActions(buttons: [.search, .copy], searchEngine: .duckDuckGo)
+    let options = SelectionActions(buttons: [.rewrite, .search, .copy], searchEngine: .duckDuckGo)
     try options.validate()
     let decoded = try JSONDecoder().decode(SelectionActions.self, from: JSONEncoder().encode(options))
-    #expect(decoded == options && decoded.buttons == [.search, .copy])
+    #expect(decoded == options && decoded.buttons == [.rewrite, .search, .copy])
 }
 
 @Test func selectionActionsRejectEmptyRepeatedAndUnknownChoices() {

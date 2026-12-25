@@ -17,6 +17,9 @@ public struct SelectionActions: Codable, Sendable, Equatable {
         case translate
         /// The answer, when the selection is a sum. Pressing it copies the answer.
         case calculate
+        /// Opens a card that proofreads, shortens or rewords the selection with Apple's on-device model. Shows only on
+        /// macOS 26 or later with Apple Intelligence on, for a language the model supports.
+        case rewrite
     }
 
     /// Where `search` goes. A fixed list, so an add-on can't have selected text sent to an address of its own.
