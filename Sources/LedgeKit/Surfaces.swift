@@ -1045,7 +1045,7 @@ extension PageScreen {
                 searches += 1
                 guard searches == 1 else { throw SurfaceValidationError.invalid("more than one search field") }
                 guard !search.id.isEmpty, search.id.count <= 128, ids.insert(search.id).inserted else { throw SurfaceValidationError.duplicateID(search.id) }
-                guard search.placeholder.count <= 60 else { throw SurfaceValidationError.invalid("search placeholder") }
+                guard search.placeholder.count <= 60, (search.symbol?.count ?? 0) <= 100 else { throw SurfaceValidationError.invalid("search placeholder") }
                 try checkText(search.text)
             case let .empty(symbol, title, detail):
                 guard !symbol.isEmpty, !title.isEmpty else { throw SurfaceValidationError.invalid("empty state") }

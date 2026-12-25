@@ -33,7 +33,8 @@ fit: a PNG of up to 6 KB, a symbol or the title's first letter, over the title. 
 tiles' id as `control` and the tile's as `item`. A tile's `menu` opens on a right-click and sends the chosen action's
 id as `control` with the tile's id as `item`; keep those actions reachable another way too, for people who don't
 right-click. `PageNode.search(PageSearch(…))` is a search field that sends `edited`, `pressed` on Return and `ended`.
-While someone types, Ledge keeps their text and updates only the header and the tiles.
+While someone types, Ledge keeps their text and updates only the header and the tiles. With a `symbol` it takes any one
+line, such as a link or a new folder's name.
 
 ## Selection actions (0.37.0)
 

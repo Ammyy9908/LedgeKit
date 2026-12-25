@@ -76,7 +76,8 @@ public struct PageTile: Codable, Sendable, Equatable {
 
 /// A one-line search field across the page. Sends `edited` as the person types, `pressed` on Return and `ended` when
 /// it loses the keyboard, all with `id`. While they type, Ledge keeps the field and its text and updates only the
-/// screen's header and tiles, so answer `edited` by sending the same screen with fewer tiles.
+/// screen's header and tiles, so answer `edited` by sending the same screen with fewer tiles, and say what's wrong with
+/// what they typed in the header's caption. With another `symbol` it takes any one line, such as a link or a name.
 public struct PageSearch: Codable, Sendable, Equatable {
     public var id: String
     public var text: String
@@ -84,12 +85,15 @@ public struct PageSearch: Codable, Sendable, Equatable {
     public var placeholder: String
     /// Takes the keyboard when it appears.
     public var autofocus: Bool
+    /// An SF Symbol in place of the magnifying glass, such as "link".
+    public var symbol: String?
 
-    public init(_ id: String, text: String, placeholder: String, autofocus: Bool = false) {
+    public init(_ id: String, text: String, placeholder: String, autofocus: Bool = false, symbol: String? = nil) {
         self.id = id
         self.text = text
         self.placeholder = placeholder
         self.autofocus = autofocus
+        self.symbol = symbol
     }
 }
 
