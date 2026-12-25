@@ -21,6 +21,18 @@ the shortcut is taken. Ledge transcribes on the Mac with Apple's dictation model
 sees the text. Invalid options, an unknown language and older macOS are refused; session stop or capability
 revocation turns it off.
 
+## Selection actions (0.37.0)
+
+Turn them on with `LedgeHost.configureSelectionActions(SelectionActions())` and off with nil. Declare
+`selection-actions` and require API 0.37.0. Selecting text with the mouse in any app shows a small bar beside it, with
+`buttons` in the order you give: copy, search, translate, rewrite, and the answer when the selection is a sum. Translate
+shows only while an add-on allowed `selection-translation` has configured it. Rewrite uses Apple's on-device model, so it
+shows only on macOS 26 or later with Apple Intelligence on. Ledge reads the selection with Accessibility
+and does the work, so selected text never reaches the add-on. Search sends the text to `searchEngine` (Google,
+DuckDuckGo, Bing or Brave) in the default browser, so say so in your settings. Turn the bar on only when the user asks
+for it. Password fields and oversized selections never show it. No buttons, or one listed twice, is refused; session
+stop or capability revocation turns it off.
+
 ## Window Snap (0.31.0)
 
 Turn it on with `LedgeHost.configureWindowSnap(WindowSnap())` and off with nil. Declare `window-snap` and require API

@@ -251,6 +251,12 @@ private final class SimulatedHost: @unchecked Sendable {
             }
             report.call(method, detail: "Ledge owns the selection and on-device translation card; no text is read in a check")
             return .bool(true)
+        case LedgeHost.Method.configureSelectionActions:
+            needs("0.37.0", "Selection actions")
+            try require(SelectionActions.capability)
+            if let value = object["options"], value != .null { try value.decode(SelectionActions.self).validate() }
+            report.call(method, detail: "Ledge reads the selection and draws the bar; no text is read in a check")
+            return .bool(true)
         case LedgeHost.Method.configureLidFold, LedgeHost.Method.playLidFold:
             needs("0.28.0", "Lid Fold")
             try require(LidFold.capability)
