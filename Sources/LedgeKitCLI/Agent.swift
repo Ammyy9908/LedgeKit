@@ -113,6 +113,11 @@ Read this before changing anything, and keep to it.
   `share-target` surface for the menu). `LedgeHost.addToShelf(_:)` puts received files on the shelf (`shelf-add`),
   `LedgeHost.ask(_:)` asks a yes-or-no question in the notch (`questions`), and `local-network` declares talking
   to devices on the network. Check with `{"share": ["/path"], "destination": "id"}` steps; a check answers yes.
+- **Links** (0.38.0): web links the person drops on the notch. Declare `shared-links`; Ledge shows the add-on as a place
+  to drop them, hands them over in `onLinks`, then opens its notch page. Check with `{"links": ["https://…"]}` steps.
+- **Tiles and search** (0.38.0): `PageNode.tiles` is a scrolling grid of cards (picture or symbol over a name), each
+  with an optional right-click `menu`; `PageNode.search` is a search field. While the person types, answer `edited`
+  with the same screen and fewer tiles.
 - **Picker** (0.19.0): a floating panel on a shortcut, searching the add-on's items (emoji, symbols, snippets).
   Send `AddOnSession.show(picker:)` with sections of `PickerItem`s (text, label, keywords); Ledge searches the
   start of every word of the label and keywords (`PickerItem.matches`). `insert-text` lets Ledge type the pick into

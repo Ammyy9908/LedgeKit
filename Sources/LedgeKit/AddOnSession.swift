@@ -57,6 +57,10 @@ public struct AddOnHandlers: Sendable {
     /// Runs in order with events.
     public var onShare: @Sendable (SharedFiles) async -> Void = { _ in }
 
+    /// The person dropped web links on the notch for the add-on (LedgeKit 0.38.0). Ledge opens the add-on's notch page
+    /// next, so show what happened there. Needs `shared-links`. Runs in order with events.
+    public var onLinks: @Sendable (SharedLinks) async -> Void = { _ in }
+
     var methods: [String: @Sendable (JSONValue) async throws -> JSONValue] = [:]
 
     public init() {}
@@ -377,6 +381,13 @@ public enum AddOnSession {
                         continue
                     }
                     await handlers.onShare(shared)
+                    await send(.response(id: requestID, result: .bool(true), error: nil))
+                case Surface.linksMethod:
+                    guard active, let shared = try? params.decode(SharedLinks.self), (try? shared.validate()) != nil else {
+                        await send(.response(id: requestID, result: nil, error: "The add-on couldn't read the links."))
+                        continue
+                    }
+                    await handlers.onLinks(shared)
                     await send(.response(id: requestID, result: .bool(true), error: nil))
                 case Surface.pickedMethod:
                     guard active, let picked = try? params.decode(PickedItem.self) else {

@@ -71,9 +71,11 @@ func check(_ given: [String]) async throws -> Bool {
 /// {"end": "body", "text": "…"}, {"toggle": "id", "on": "settings-page", "to": true}, {"pick": "id", "value": "x"},
 /// {"change": "id", "value": 0.5}, {"tool": "add_note", "arguments": {"text": "…"}},
 /// {"type": "ls\n"} (into the terminal; a newline is Return), {"picked": "heart", "section": "smileys"} (from the picker),
-/// {"share": ["/path/a.png"], "destination": "pixel"} (from the shelf's share menu, or dropped on a list row).
+/// {"share": ["/path/a.png"], "destination": "pixel"} (from the shelf's share menu, or dropped on a list row),
+/// {"links": ["https://example.com"]} (dropped on the notch).
 private struct Step: Decodable {
     var share: [String]?
+    var links: [URL]?
     var destination: String?
     var wait: Double?
     var type: String?
@@ -132,6 +134,16 @@ private func play(_ step: Step, on runtime: AddOnRuntime, host: SimulatedHost, r
         report.note("picker: picked \(section.id)/\(id)")
         return
     }
+    if let links = step.links {
+        // As Ledge will: only an add-on allowed the capability is offered as a place to drop them.
+        guard host.isGranted(Surface.sharedLinksCapability) else {
+            report.problem("The script drops links, which needs the shared-links capability in addon.json.")
+            return
+        }
+        try await runtime.links(SharedLinks(links.map { SharedLink(url: $0) }))
+        report.note("dropped \(links.count) link\(links.count == 1 ? "" : "s")")
+        return
+    }
     if let files = step.share {
         // As Ledge will: only a destination the add-on offered, in its share target or a list row that takes files.
         let destination = step.destination ?? ""
@@ -171,7 +183,7 @@ private func play(_ step: Step, on runtime: AddOnRuntime, host: SimulatedHost, r
     else if let id = step.toggle { control = id; action = .toggled(step.to ?? true) }
     else if let id = step.pick, case .string(let value)? = step.value { control = id; action = .picked(value) }
     else if let id = step.change, case .number(let value)? = step.value { control = id; action = .changed(value) }
-    else { throw CLIError("A script step does nothing: give it wait, visible, press, edit, end, toggle, pick, change, tool, type or picked.") }
+    else { throw CLIError("A script step does nothing: give it wait, visible, press, edit, end, toggle, pick, change, tool, type, picked, share or links.") }
     let surface = step.on ?? Surface.notchPage
     let event = SurfaceEvent(surface: surface, widget: step.widget, control: control, action: action, screen: step.screen, item: step.item)
     host.userActed()
@@ -217,6 +229,7 @@ private final class SimulatedHost: @unchecked Sendable {
         }
     }
 
+    func isGranted(_ capability: String) -> Bool { granted.contains(capability) }
     func userActed() { lock.withLock { lastAction = Date() } }
     func cleanUp() { try? FileManager.default.removeItem(at: folder) }
 
@@ -579,6 +592,7 @@ private final class CheckReport: @unchecked Sendable {
             if page?.screen.content.needsTapeOrTint == true { needs("0.26.0", "A tape, a display or a tinted button") }
             if page?.screen.content.needsRingLabelOrPanel == true { needs("0.27.0", "A ring, a label or a panel on a page") }
             if page?.screen.actions.contains(where: { $0.selected || $0.tint != nil }) == true { needs("0.27.0", "A selected or tinted header button") }
+            if page?.screen.content.needsTilesOrSearch == true { needs("0.38.0", "Tiles or a search field on a page") }
             if page?.screen.content.hasCamera == true { needs("0.29.0", "A camera on a page") }
         case .activities(let list)?:
             if list.contains(where: { $0.kind != nil || $0.accessibilityValue != nil || $0.importance == .attention }) {
