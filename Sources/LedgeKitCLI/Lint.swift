@@ -37,7 +37,7 @@ private struct LintRule {
 private func lintRules() -> [LintRule] { [
     LintRule("print", .error, #"(^|[^\w.])print\s*\("#,
              "print writes to standard output, which is the add-on's line to Ledge: it breaks the session. Use AddOnSession.log(_:)."),
-    LintRule("refusal-ignored", .warning, #"try\?\s*(await\s+)?LedgeHost\.(copy|notify|showPage|openSettings|holdOpen|request)\b"#,
+    LintRule("refusal-ignored", .warning, #"try\?\s*(await\s+)?LedgeHost\.(copy|notify|celebrate|showPage|openSettings|holdOpen|request)\b"#,
              "try? drops a refusal, so the person sees nothing happen when a capability is off. Catch LedgeHostError and show what the add-on can't do; ledgekit check --deny shows it."),
     LintRule("process-deadline", .warning, #"\bProcess\s*\(\s*\)"#,
              "The add-on waits for this program with no deadline, so a hang hangs the add-on. Terminate it after a few seconds.",

@@ -236,6 +236,11 @@ handlers.onEvent = { event in
 }
 ```
 
+- For something the person earned, `LedgeHost.celebrate(title: "Gold badge", message: "100 hours", picture: png,
+  tint: .yellow, button: (control: "badges", title: "See badges"))` shows the picture large in the open notch with a burst
+  of confetti (none with Reduce Motion on), from 0.36.0. The button opens your notch page and sends `pressed` with its
+  control. It returns false when no notch could show it, so try again later. An older Ledge shows it as a plain
+  message. Needs `hud`.
 - Accounts Ledge manages: `LedgeHost.account("spotify")` says whether the user is connected, and
   `LedgeHost.request(provider: "spotify", method: "GET", path: "/v1/me/library/contains", query: ["uris": …])` asks
   Ledge to call the provider with the user's credentials. Ledge allows only the endpoints it lists for the

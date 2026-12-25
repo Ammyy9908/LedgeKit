@@ -4,7 +4,7 @@ import Foundation
 /// reverse of the requests Ledge sends; Ledge answers it, or refuses with a reason.
 ///
 /// Stored settings and the environment need nothing. The rest need a capability the user granted:
-/// `clipboard-write` for `copy(_:)`, `hud` for `notify(title:message:symbol:)`. A refused call throws
+/// `clipboard-write` for `copy(_:)`, `hud` for `notify(title:message:symbol:)` and `celebrate(title:message:picture:tint:button:)`. A refused call throws
 /// `LedgeHostError`, so handle it: a capability can be off.
 public enum LedgeHost {
     /// Request methods, from the add-on to Ledge.
@@ -128,6 +128,24 @@ public enum LedgeHost {
         if let message { params["message"] = .string(message) }
         if let symbol { params["symbol"] = .string(symbol) }
         _ = try await call(Method.notify, params)
+    }
+
+    /// Shows something the person earned, such as a badge: `picture` (a square PNG, up to
+    /// ``Surface/maximumPageImageBytes``) large in the open notch with the message under it, and a burst of confetti in `tint`, nil for white.
+    /// Nothing moves while the person has Reduce Motion on. It leaves by itself after a few seconds. `button` opens the
+    /// add-on's notch page and sends `pressed` with `control`, as if pressed there, so the page can go to the right
+    /// screen; it needs the `notch-page` surface.
+    ///
+    /// Returns false when no notch could show it, such as over a full-screen app, so try again later. Keep it for
+    /// things that happen now and then. Needs the `hud` capability. From 0.36.0; an older Ledge shows the title and
+    /// message as `notify` does and returns true.
+    public static func celebrate(title: String, message: String? = nil, picture: Data, tint: PageTint? = nil,
+                                 button: (control: String, title: String)? = nil) async throws -> Bool {
+        var params: [String: JSONValue] = ["title": .string(title), "picture": .string(picture.base64EncodedString())]
+        if let message { params["message"] = .string(message) }
+        if let tint { params["tint"] = .string(tint.rawValue) }
+        if let button { params["button"] = .object(["control": .string(button.control), "title": .string(button.title)]) }
+        return try await call(Method.notify, params) == .bool(true)
     }
 
     // MARK: Accounts
