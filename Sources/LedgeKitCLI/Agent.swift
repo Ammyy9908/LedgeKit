@@ -102,7 +102,8 @@ Read this before changing anything, and keep to it.
 - **Settings page**: rows in Ledge's Settings window. A `button` row's button reads the row's `title`; its `detail`
   is the label beside it.
 - **Categories** (`category` in addon.json and listing.json): AI, Productivity, Media, Capture, Files or System.
-- **Capabilities** this LedgeKit knows: `clipboard-write` (`LedgeHost.copy`), `hud` (`LedgeHost.notify`),
+- **Capabilities** this LedgeKit knows: `clipboard-write` (`LedgeHost.copy`), `hud` (`LedgeHost.notify`,
+  and `celebrate` for something earned, with a picture and confetti, from 0.36.0),
   `notch-control` (`showPage`, `openSettings`, `holdOpen`), and the account ones Ledge brokers: `spotify-library`,
   `apple-music-queue`, `apple-music-controls`, `notification-banners`, and `terminal` (with the terminal surface).
   Settings, the environment and `dataFolder` need none.

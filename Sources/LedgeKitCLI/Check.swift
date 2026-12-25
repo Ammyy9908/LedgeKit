@@ -338,6 +338,13 @@ private final class SimulatedHost: @unchecked Sendable {
             return .bool(true)
         case LedgeHost.Method.notify:
             try require("hud")
+            if let picture = object["picture"] {
+                guard case .string(let text) = picture, let data = Data(base64Encoded: text), data.count <= Surface.maximumPageImageBytes,
+                      data.starts(with: [0x89, 0x50, 0x4E, 0x47]) else {
+                    report.call(method, refused: "the picture must be a PNG of at most \(Surface.maximumPageImageBytes) bytes")
+                    throw CLIError("The picture must be a PNG of at most \(Surface.maximumPageImageBytes) bytes.")
+                }
+            }
             report.call(method, detail: string("title"))
             return .bool(true)
         case LedgeHost.Method.account:
