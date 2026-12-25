@@ -27,6 +27,7 @@ ledgekit \(SessionProtocol.release): build Ledge add-ons
         {"tool": "add_note", "arguments": {"text": "…"}}: an AI app's call, arguments checked as Ledge checks them
         {"picked": "heart", "section": "recents"}: the person picks an item from the add-on's picker
         {"share": ["/path/a.png"], "destination": "pixel"}: the person shares files from the shelf, or drops them on a row
+        {"links": ["https://example.com"]}: the person drops web links on the notch for the add-on
         {"type": "ls\\n"}: typed into the add-on's terminal (a newline is Return); the report's terminal.output has the screen
       With no script it waits, shows every declared surface, waits, then hides them.
       --deny turns capabilities off, as a person can in Ledge: calls that need them are refused, which isn't a

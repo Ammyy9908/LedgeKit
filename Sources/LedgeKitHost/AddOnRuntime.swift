@@ -124,6 +124,13 @@ public actor AddOnRuntime {
         _ = try await send(Surface.sharedMethod, params: JSONValue(encoding: files), timeout: limits.request)
     }
 
+    /// Hands the add-on web links the person dropped on the notch for it (`ledge.links`, LedgeKit 0.38.0).
+    public func links(_ links: SharedLinks) async throws {
+        guard state == .running else { throw AddOnRuntimeError.notRunning }
+        try links.validate()
+        _ = try await send(Surface.linksMethod, params: JSONValue(encoding: links), timeout: limits.request)
+    }
+
     /// Tells the add-on what the person picked in its picker (`ledge.picked`, LedgeKit 0.19.0).
     public func picked(_ item: PickedItem) async throws {
         guard state == .running else { throw AddOnRuntimeError.notRunning }

@@ -751,6 +751,13 @@ public indirect enum PageNode: Codable, Sendable, Equatable {
     case label(PageLabel)
     /// A rounded, slightly lighter box around its content, such as the command an agent is running. Needs 0.27.0.
     case panel(PageNode)
+    /// Equal columns (1...8) of cards that each open something, up to ``Surface/maximumTiles``. Pressing one sends
+    /// `pressed` with `id` as `control` and the tile's id as `item`. Ledge scrolls them when they're taller than the
+    /// page. `emptyNote` is the line shown when there are none, such as "Nothing matches". See ``PageTile``.
+    /// At most one on a screen. Needs 0.38.0.
+    case tiles(id: String, columns: Int, tiles: [PageTile], emptyNote: String?)
+    /// A search field; see ``PageSearch``. At most one on a screen. Needs 0.38.0.
+    case search(PageSearch)
 
     public enum Motion: String, Codable, Sendable {
         /// A little side-to-side shake, over and over.
@@ -979,6 +986,9 @@ extension PageScreen {
         var count = 0
         var editors = 0
         var cameras = 0
+        var tileGrids = 0
+        var searches = 0
+        var menuIDs: Set<String> = []
         func walk(_ node: PageNode, depth: Int) throws {
             count += 1
             guard depth <= Surface.maximumDepth else { throw SurfaceValidationError.tooLarge("nesting deeper than \(Surface.maximumDepth)") }
@@ -1019,6 +1029,24 @@ extension PageScreen {
                     try checkText(row.subtitle)
                     guard (row.detail?.count ?? 0) <= 30 else { throw SurfaceValidationError.tooLarge("detail of row \(row.id) over 30 characters") }
                 }
+            case let .tiles(id, columns, tiles, emptyNote):
+                tileGrids += 1
+                guard tileGrids == 1 else { throw SurfaceValidationError.invalid("more than one set of tiles") }
+                guard !id.isEmpty, id.count <= 128, ids.insert(id).inserted else { throw SurfaceValidationError.duplicateID(id) }
+                guard (1...8).contains(columns) else { throw SurfaceValidationError.invalid("\(columns) columns of tiles") }
+                guard tiles.count <= Surface.maximumTiles else { throw SurfaceValidationError.tooLarge("\(tiles.count) tiles") }
+                guard Set(tiles.map(\.id)).count == tiles.count else { throw SurfaceValidationError.duplicateID("tile in \(id)") }
+                for tile in tiles {
+                    try tile.validate()
+                    menuIDs.formUnion((tile.menu ?? []).map(\.id))
+                }
+                try checkText(emptyNote)
+            case .search(let search):
+                searches += 1
+                guard searches == 1 else { throw SurfaceValidationError.invalid("more than one search field") }
+                guard !search.id.isEmpty, search.id.count <= 128, ids.insert(search.id).inserted else { throw SurfaceValidationError.duplicateID(search.id) }
+                guard search.placeholder.count <= 60 else { throw SurfaceValidationError.invalid("search placeholder") }
+                try checkText(search.text)
             case let .empty(symbol, title, detail):
                 guard !symbol.isEmpty, !title.isEmpty else { throw SurfaceValidationError.invalid("empty state") }
                 try checkText(title)
@@ -1068,6 +1096,8 @@ extension PageScreen {
             }
         }
         try walk(content, depth: 1)
+        // Tiles share menu ids with each other, but not with the screen's other controls.
+        if let clash = menuIDs.intersection(ids).first { throw SurfaceValidationError.duplicateID(clash) }
     }
 }
 

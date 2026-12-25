@@ -21,6 +21,20 @@ the shortcut is taken. Ledge transcribes on the Mac with Apple's dictation model
 sees the text. Invalid options, an unknown language and older macOS are refused; session stop or capability
 revocation turns it off.
 
+## Links, tiles and search (0.38.0)
+
+For add-ons that keep things to open, such as bookmarks. Declare `shared-links` and require API 0.38.0, and dragging a
+web link (or a saved `.webloc` or `.url` file) onto the notch shows your add-on as a place to drop it. The links arrive
+in `handlers.onLinks`, http and https only, with the page's title when the browser gives one, and Ledge opens your notch
+page next, so show what you saved there. Ledge reads link files itself: the add-on never gets a file.
+
+`PageNode.tiles(id:columns:tiles:emptyNote:)` draws up to 100 `PageTile` cards in equal columns, scrolling when they don't
+fit: a PNG of up to 6 KB, a symbol or the title's first letter, over the title. Pressing one sends `pressed` with the
+tiles' id as `control` and the tile's as `item`. A tile's `menu` opens on a right-click and sends the chosen action's
+id as `control` with the tile's id as `item`; keep those actions reachable another way too, for people who don't
+right-click. `PageNode.search(PageSearch(…))` is a search field that sends `edited`, `pressed` on Return and `ended`.
+While someone types, Ledge keeps their text and updates only the header and the tiles.
+
 ## Selection actions (0.37.0)
 
 Turn them on with `LedgeHost.configureSelectionActions(SelectionActions())` and off with nil. Declare
