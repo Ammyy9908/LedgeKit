@@ -109,13 +109,21 @@ public struct SettingsRow: Codable, Sendable, Equatable {
     /// For a button: Ledge asks first, in its own alert, and sends `pressed` only when the user confirms.
     /// Needs 0.13.0.
     public var confirm: Confirmation?
+    /// For a picker: a small play button beside it, to hear or see the choice. Sends `pressed` with the row's id.
+    /// Needs 0.39.0.
+    public var preview: Bool?
+    /// For a `page` or `item` row: a PNG at its start, up to ``Surface/maximumTileImageBytes``. Needs 0.39.0.
+    public var image: Data?
 
-    public init(_ id: String, title: String, detail: String? = nil, control: Control, confirm: Confirmation? = nil) {
+    public init(_ id: String, title: String, detail: String? = nil, control: Control, confirm: Confirmation? = nil, preview: Bool = false,
+                image: Data? = nil) {
         self.id = id
         self.title = title
         self.detail = detail
         self.control = control
         self.confirm = confirm
+        self.preview = preview ? true : nil
+        self.image = image
     }
 
     /// What Ledge asks before a button runs: "Delete all notes?", what it means, and the word on the button.
@@ -152,7 +160,29 @@ public struct SettingsRow: Codable, Sendable, Equatable {
         /// Days as a grid of squares, a column a week, shaded by each day's count: `counts` oldest first, up to a
         /// year (371 days), ending on `lastDay` ("2026-12-05"). The row's title isn't shown. Needs 0.34.0.
         case activity(counts: [Double], lastDay: String)
+        /// Opens a page of its own, titled like the row, with a way back. Its rows' ids share the settings page's, and
+        /// it can't hold another page or an account. Needs 0.39.0.
+        case page(sections: [SettingsSection])
+        /// One thing in a list, such as a sound to install: the row's image, title and detail, then up to three buttons.
+        /// Pressing one sends `pressed` with the row's id as `control` and the button's as `item`. Needs 0.39.0.
+        case item(buttons: [ItemButton])
     }
+
+    /// A button on an `item` row.
+    public struct ItemButton: Codable, Sendable, Equatable {
+        public var id: String
+        /// On the button, or its tooltip and VoiceOver label when there's a symbol. Up to 30 characters.
+        public var title: String
+        /// An SF Symbol to draw in place of the title.
+        public var symbol: String?
+        public init(_ id: String, _ title: String, symbol: String? = nil) {
+            self.id = id
+            self.title = title
+            self.symbol = symbol
+        }
+    }
+
+    public static let maximumItemButtons = 3
 
     /// A labelled number in a `figures` row.
     public struct Figure: Codable, Sendable, Equatable {
@@ -180,8 +210,9 @@ public struct SettingsRow: Codable, Sendable, Equatable {
     public static func toggle(_ id: String, _ title: String, detail: String? = nil, isOn: Bool) -> SettingsRow {
         SettingsRow(id, title: title, detail: detail, control: .toggle(isOn: isOn))
     }
-    public static func picker(_ id: String, _ title: String, detail: String? = nil, options: [Option], selected: String) -> SettingsRow {
-        SettingsRow(id, title: title, detail: detail, control: .picker(options: options, selected: selected))
+    public static func picker(_ id: String, _ title: String, detail: String? = nil, options: [Option], selected: String,
+                              preview: Bool = false) -> SettingsRow {
+        SettingsRow(id, title: title, detail: detail, control: .picker(options: options, selected: selected), preview: preview)
     }
     public static func slider(_ id: String, _ title: String, detail: String? = nil, range: ClosedRange<Double>,
                               step: Double? = nil, value: Double, unit: String? = nil) -> SettingsRow {
@@ -209,6 +240,12 @@ public struct SettingsRow: Codable, Sendable, Equatable {
     }
     public static func figures(_ id: String, _ items: [Figure]) -> SettingsRow {
         SettingsRow(id, title: "", control: .figures(items: items))
+    }
+    public static func page(_ id: String, _ title: String, detail: String? = nil, image: Data? = nil, sections: [SettingsSection]) -> SettingsRow {
+        SettingsRow(id, title: title, detail: detail, control: .page(sections: sections), image: image)
+    }
+    public static func item(_ id: String, _ title: String, detail: String? = nil, image: Data? = nil, buttons: [ItemButton]) -> SettingsRow {
+        SettingsRow(id, title: title, detail: detail, control: .item(buttons: buttons), image: image)
     }
     public static func activity(_ id: String, counts: [Double], lastDay: String) -> SettingsRow {
         SettingsRow(id, title: "", control: .activity(counts: counts, lastDay: lastDay))
@@ -808,7 +845,8 @@ public struct SurfaceEvent: Codable, Sendable, Equatable {
     /// For notch page events: the id of the screen the event came from. An event from a screen the add-on has
     /// already moved on from can be ignored.
     public var screen: String?
-    /// For a list on a notch page: the id of the row that was pressed. `control` is then the list's id.
+    /// For a list on a notch page: the id of the row that was pressed. `control` is then the list's id. For an `item`
+    /// row on a settings page: the id of the button.
     public var item: String?
 
     public init(surface: String, widget: String? = nil, control: String, action: Action, screen: String? = nil, item: String? = nil) {
@@ -856,7 +894,8 @@ extension SettingsPage {
         }
         var ids = Set<String>()
         var rows = 0
-        for section in sections {
+        // A row that opens a page is checked with the rows on it, so one id never means two things.
+        func check(_ section: SettingsSection, inside: Bool) throws {
             guard ids.insert("section:" + section.id).inserted else { throw SurfaceValidationError.duplicateID(section.id) }
             try checkText(section.title)
             try checkText(section.footer)
@@ -872,6 +911,18 @@ extension SettingsPage {
                 guard ids.insert(row.id).inserted else { throw SurfaceValidationError.duplicateID(row.id) }
                 try checkText(row.title)
                 try checkText(row.detail)
+                if row.preview == true {
+                    guard case .picker = row.control else { throw SurfaceValidationError.invalid("preview on \(row.id), which isn't a picker") }
+                }
+                if let image = row.image {
+                    switch row.control {
+                    case .page, .item: break
+                    default: throw SurfaceValidationError.invalid("image on \(row.id), which isn't a page or an item")
+                    }
+                    guard image.count <= Surface.maximumTileImageBytes else {
+                        throw SurfaceValidationError.tooLarge("image of \(row.id) over \(Surface.maximumTileImageBytes) bytes")
+                    }
+                }
                 if let confirm = row.confirm {
                     guard case .button = row.control else { throw SurfaceValidationError.invalid("confirm on \(row.id), which isn't a button") }
                     guard !confirm.title.isEmpty, confirm.title.count <= 120, !confirm.confirmTitle.isEmpty, confirm.confirmTitle.count <= 30
@@ -894,7 +945,7 @@ extension SettingsPage {
                 case let .value(text):
                     try checkText(text)
                 case let .account(provider):
-                    guard !provider.isEmpty, provider.count <= 64 else { throw SurfaceValidationError.invalid("account \(row.id)") }
+                    guard !inside, !provider.isEmpty, provider.count <= 64 else { throw SurfaceValidationError.invalid("account \(row.id)") }
                 case let .figures(items):
                     guard (1...SettingsRow.maximumFigures).contains(items.count),
                           items.allSatisfy({ !$0.title.isEmpty && $0.title.count <= 40 && !$0.value.isEmpty && $0.value.count <= 20 })
@@ -906,11 +957,19 @@ extension SettingsPage {
                     guard (1...SettingsRow.maximumActivityDays).contains(counts.count), counts.allSatisfy({ $0.isFinite && $0 >= 0 }),
                           day.date(from: lastDay) != nil
                     else { throw SurfaceValidationError.invalid("activity \(row.id)") }
+                case let .page(sections):
+                    guard !inside, !row.title.isEmpty, !sections.isEmpty else { throw SurfaceValidationError.invalid("page \(row.id)") }
+                    for section in sections { try check(section, inside: true) }
+                case let .item(buttons):
+                    guard !row.title.isEmpty, buttons.count <= SettingsRow.maximumItemButtons, Set(buttons.map(\.id)).count == buttons.count,
+                          buttons.allSatisfy({ !$0.id.isEmpty && !$0.title.isEmpty && $0.title.count <= 30 && ($0.symbol?.count ?? 0) <= 100 })
+                    else { throw SurfaceValidationError.invalid("item \(row.id)") }
                 default:
                     break
                 }
             }
         }
+        for section in sections { try check(section, inside: false) }
         guard rows <= Surface.maximumRows else { throw SurfaceValidationError.tooLarge("\(rows) rows") }
     }
 }

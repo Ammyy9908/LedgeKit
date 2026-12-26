@@ -21,6 +21,24 @@ the shortcut is taken. Ledge transcribes on the Mac with Apple's dictation model
 sees the text. Invalid options, an unknown language and older macOS are refused; session stop or capability
 revocation turns it off.
 
+## Key presses (0.39.0)
+
+For add-ons that react to typing, such as keyboard sounds. Declare `key-presses`, require API 0.39.0 and call
+`LedgeHost.watchKeyPresses(true)`; false stops it. `handlers.onKeyPress` then gets a `KeyPress` as each key goes down and
+comes back up in any app: its `key` is `space`, `return`, `delete`, `modifier`, `click` (a mouse or
+trackpad button) or `other`, and that's all. Which letter it was, and
+where it was typed, never leaves Ledge. A held key goes down once. Ledge needs Accessibility to listen, so the call is
+refused without it; show the reason. Password fields send nothing. Turn it on only when the person asks; session stop or
+capability revocation turns it off.
+
+A settings picker can have a small play button beside it, to hear the choice: `.picker("sound", "Sound", options: …,
+selected: …, preview: true)`. Pressing it sends `pressed` with the row's id.
+
+A long list gets a page of its own: `.page("sounds", "Keyboard sounds", detail: …, image: png, sections: …)` opens it, with
+a way back. `.item("alpaca", "Alpaca", detail: "by …", image: png, buttons: [.init("play", "Play", symbol: "play.fill"),
+.init("use", "Use")])` is one thing in it, with up to three buttons; pressing one sends `pressed` with the row's id as
+`control` and the button's as `item`.
+
 ## Links, tiles and search (0.38.0)
 
 For add-ons that keep things to open, such as bookmarks. Declare `shared-links` and require API 0.38.0, and dragging a

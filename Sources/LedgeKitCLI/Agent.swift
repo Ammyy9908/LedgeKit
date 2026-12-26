@@ -118,6 +118,9 @@ Read this before changing anything, and keep to it.
 - **Tiles and search** (0.38.0): `PageNode.tiles` is a scrolling grid of cards (picture or symbol over a name), each
   with an optional right-click `menu`; `PageNode.search` is a search field. While the person types, answer `edited`
   with the same screen and fewer tiles.
+- **Key presses** (0.39.0): the kind of each key as it goes down and up in any app: space, return, delete, modifier, click (the mouse) or other,
+  never the letter. Declare `key-presses`, turn it on with `LedgeHost.watchKeyPresses(true)` only when the person asks,
+  and answer in `onKeyPress` quickly. Check with `{"key": "space"}` steps.
 - **Picker** (0.19.0): a floating panel on a shortcut, searching the add-on's items (emoji, symbols, snippets).
   Send `AddOnSession.show(picker:)` with sections of `PickerItem`s (text, label, keywords); Ledge searches the
   start of every word of the label and keywords (`PickerItem.matches`). `insert-text` lets Ledge type the pick into

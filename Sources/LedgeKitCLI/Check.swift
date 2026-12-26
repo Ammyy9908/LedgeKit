@@ -72,10 +72,11 @@ func check(_ given: [String]) async throws -> Bool {
 /// {"change": "id", "value": 0.5}, {"tool": "add_note", "arguments": {"text": "…"}},
 /// {"type": "ls\n"} (into the terminal; a newline is Return), {"picked": "heart", "section": "smileys"} (from the picker),
 /// {"share": ["/path/a.png"], "destination": "pixel"} (from the shelf's share menu, or dropped on a list row),
-/// {"links": ["https://example.com"]} (dropped on the notch).
+/// {"links": ["https://example.com"]} (dropped on the notch), {"key": "space"} (pressed and let go, in any app).
 private struct Step: Decodable {
     var share: [String]?
     var links: [URL]?
+    var key: KeyPress.Key?
     var destination: String?
     var wait: Double?
     var type: String?
@@ -134,6 +135,18 @@ private func play(_ step: Step, on runtime: AddOnRuntime, host: SimulatedHost, r
         report.note("picker: picked \(section.id)/\(id)")
         return
     }
+    if let key = step.key {
+        // As Ledge will: nothing arrives until the add-on asks for it.
+        guard host.watchesKeys else {
+            guard host.isGranted(KeyPress.capability) else { return report.note("pressed a key, which Ledge keeps from an add-on without key-presses") }
+            report.problem("The script presses a key, but the add-on hasn't called LedgeHost.watchKeyPresses(true).")
+            return
+        }
+        try await runtime.keyPress(KeyPress(key, isDown: true))
+        try await runtime.keyPress(KeyPress(key, isDown: false))
+        report.note("pressed a key: \(key.rawValue)")
+        return
+    }
     if let links = step.links {
         // As Ledge will: only an add-on allowed the capability is offered as a place to drop them.
         guard host.isGranted(Surface.sharedLinksCapability) else {
@@ -183,7 +196,7 @@ private func play(_ step: Step, on runtime: AddOnRuntime, host: SimulatedHost, r
     else if let id = step.toggle { control = id; action = .toggled(step.to ?? true) }
     else if let id = step.pick, case .string(let value)? = step.value { control = id; action = .picked(value) }
     else if let id = step.change, case .number(let value)? = step.value { control = id; action = .changed(value) }
-    else { throw CLIError("A script step does nothing: give it wait, visible, press, edit, end, toggle, pick, change, tool, type, picked, share or links.") }
+    else { throw CLIError("A script step does nothing: give it wait, visible, press, edit, end, toggle, pick, change, tool, type, picked, share, links or key.") }
     let surface = step.on ?? Surface.notchPage
     let event = SurfaceEvent(surface: surface, widget: step.widget, control: control, action: action, screen: step.screen, item: step.item)
     host.userActed()
@@ -213,6 +226,7 @@ private final class SimulatedHost: @unchecked Sendable {
     private let lock = NSLock()
     private var settings: [String: JSONValue] = [:]
     private var lastAction = Date.distantPast
+    private var watching = false
     private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ledgekit-check-\(UUID().uuidString)")
     /// What Ledge would grant: the capabilities it knows, of those the manifest asks for.
     private let granted: Set<String>
@@ -230,6 +244,7 @@ private final class SimulatedHost: @unchecked Sendable {
     }
 
     func isGranted(_ capability: String) -> Bool { granted.contains(capability) }
+    var watchesKeys: Bool { lock.withLock { watching } }
     func userActed() { lock.withLock { lastAction = Date() } }
     func cleanUp() { try? FileManager.default.removeItem(at: folder) }
 
@@ -300,6 +315,13 @@ private final class SimulatedHost: @unchecked Sendable {
             if let value = object["options"], value != .null { try value.decode(WindowSnap.self).validate() }
             report.call(method, detail: "Ledge moves windows; nothing moves in a check")
             return try JSONValue(encoding: WindowSnap.Status())
+        case LedgeHost.Method.watchKeyPresses:
+            needs("0.39.0", "Key presses")
+            try require(KeyPress.capability)
+            guard case .bool(let on)? = object["on"] else { throw CLIError("on must be true or false.") }
+            lock.withLock { watching = on }
+            report.call(method, detail: "Ledge listens and passes on only the kind of key; no key is read in a check")
+            return .bool(true)
         case LedgeHost.Method.configureVoiceTranscribe:
             needs("0.32.0", "Voice Transcribe")
             try require(VoiceTranscribe.capability)
@@ -603,6 +625,9 @@ private final class CheckReport: @unchecked Sendable {
             if page.keywords != nil || page.sections.contains(where: { $0.rows.contains { $0.confirm != nil } }) {
                 needs("0.13.0", "A settings page's keywords or confirmed buttons")
             }
+            if page.sections.contains(where: { $0.rows.contains {
+                switch $0.control { case .page, .item: true; default: $0.preview == true }
+            } }) { needs("0.39.0", "A play button beside a picker, or a row with a page or buttons") }
             if page.sections.contains(where: { section in
                 section.accessory != nil || section.rows.contains {
                     switch $0.control { case .figures, .activity: true; default: false }
