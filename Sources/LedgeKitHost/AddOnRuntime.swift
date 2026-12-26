@@ -151,6 +151,13 @@ public actor AddOnRuntime {
         try post(Surface.terminalResizeMethod, params: JSONValue(encoding: size))
     }
 
+    /// Tells the add-on a key went down or came up (`ledge.keyPress`, LedgeKit 0.39.0), in the order called, without
+    /// waiting for the answer: typing never waits on the add-on.
+    public func keyPress(_ press: KeyPress) throws {
+        guard state == .running else { throw AddOnRuntimeError.notRunning }
+        try post(Surface.keyPressMethod, params: JSONValue(encoding: press))
+    }
+
     /// Writes a request and doesn't wait: its answer, when it comes, matches nothing pending and is dropped.
     private func post(_ method: String, params: JSONValue) throws {
         guard let process else { throw AddOnRuntimeError.notRunning }

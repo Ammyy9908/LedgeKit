@@ -61,6 +61,10 @@ public struct AddOnHandlers: Sendable {
     /// next, so show what happened there. Needs `shared-links`. Runs in order with events.
     public var onLinks: @Sendable (SharedLinks) async -> Void = { _ in }
 
+    /// A key went down or came back up, in any app, after `LedgeHost.watchKeyPresses(true)` (LedgeKit 0.39.0). Only
+    /// its kind arrives, never the letter. Needs `key-presses`. Runs in order with events, so return quickly.
+    public var onKeyPress: @Sendable (KeyPress) async -> Void = { _ in }
+
     var methods: [String: @Sendable (JSONValue) async throws -> JSONValue] = [:]
 
     public init() {}
@@ -388,6 +392,13 @@ public enum AddOnSession {
                         continue
                     }
                     await handlers.onLinks(shared)
+                    await send(.response(id: requestID, result: .bool(true), error: nil))
+                case Surface.keyPressMethod:
+                    guard active, let press = try? params.decode(KeyPress.self) else {
+                        await send(.response(id: requestID, result: nil, error: "The add-on couldn't read the key press."))
+                        continue
+                    }
+                    await handlers.onKeyPress(press)
                     await send(.response(id: requestID, result: .bool(true), error: nil))
                 case Surface.pickedMethod:
                     guard active, let picked = try? params.decode(PickedItem.self) else {
