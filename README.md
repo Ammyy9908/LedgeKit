@@ -21,6 +21,22 @@ the shortcut is taken. Ledge transcribes on the Mac with Apple's dictation model
 sees the text. Invalid options, an unknown language and older macOS are refused; session stop or capability
 revocation turns it off.
 
+## Reading aloud (0.40.0)
+
+For add-ons that read text to people. Declare `speech`, require API 0.40.0, split the text into sentences and call
+`LedgeHost.speak(Speech(id: "article", sentences: sentences))`. Ledge makes the voice on the Mac and plays it, getting the
+next sentence ready as one plays. `handlers.onSpeech` gets a `Speech.Event` as each sentence begins, and when reading
+pauses, finishes, stops or fails. `LedgeHost.speech(_:)` takes `.pause`, `.resume`, `.stop`, `.jump(12)` and
+`.speed(1.5)`.
+
+Reading starts only within a minute of the person using the add-on, or right after its last text finished. Ledge reads
+one thing at a time and pauses by itself when a microphone comes on, the headphones go away or the Mac sleeps. Music
+playing when it starts is paused, and plays on afterwards.
+
+`LedgeHost.speechStatus()` lists the voices. The Mac's own are always there; the natural ones speak English, need
+macOS 15 and are downloaded once, with `LedgeHost.speechModel(.download)` right after the person uses a control and only
+once they agree in Ledge's own alert. Text in a language the chosen voice doesn't speak gets the Mac's voice for it.
+
 ## Key presses (0.39.0)
 
 For add-ons that react to typing, such as keyboard sounds. Declare `key-presses`, require API 0.39.0 and call

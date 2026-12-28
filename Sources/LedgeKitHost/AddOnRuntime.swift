@@ -158,6 +158,13 @@ public actor AddOnRuntime {
         try post(Surface.keyPressMethod, params: JSONValue(encoding: press))
     }
 
+    /// Tells the add-on how reading aloud is going (`ledge.speech`, LedgeKit 0.40.0), in the order called, without
+    /// waiting for the answer.
+    public func speech(_ event: Speech.Event) throws {
+        guard state == .running else { throw AddOnRuntimeError.notRunning }
+        try post(Surface.speechMethod, params: JSONValue(encoding: event))
+    }
+
     /// Writes a request and doesn't wait: its answer, when it comes, matches nothing pending and is dropped.
     private func post(_ method: String, params: JSONValue) throws {
         guard let process else { throw AddOnRuntimeError.notRunning }
