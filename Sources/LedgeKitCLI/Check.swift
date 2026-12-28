@@ -72,11 +72,14 @@ func check(_ given: [String]) async throws -> Bool {
 /// {"change": "id", "value": 0.5}, {"tool": "add_note", "arguments": {"text": "…"}},
 /// {"type": "ls\n"} (into the terminal; a newline is Return), {"picked": "heart", "section": "smileys"} (from the picker),
 /// {"share": ["/path/a.png"], "destination": "pixel"} (from the shelf's share menu, or dropped on a list row),
-/// {"links": ["https://example.com"]} (dropped on the notch), {"key": "space"} (pressed and let go, in any app).
+/// {"links": ["https://example.com"]} (dropped on the notch), {"key": "space"} (pressed and let go, in any app),
+/// {"speech": "speaking", "sentence": 1} (how the text it asked to be read is going).
 private struct Step: Decodable {
     var share: [String]?
     var links: [URL]?
     var key: KeyPress.Key?
+    var speech: Speech.Event.State?
+    var sentence: Int?
     var destination: String?
     var wait: Double?
     var type: String?
@@ -145,6 +148,18 @@ private func play(_ step: Step, on runtime: AddOnRuntime, host: SimulatedHost, r
         try await runtime.keyPress(KeyPress(key, isDown: true))
         try await runtime.keyPress(KeyPress(key, isDown: false))
         report.note("pressed a key: \(key.rawValue)")
+        return
+    }
+    if let state = step.speech {
+        // As Ledge will: only about something the add-on asked to have read.
+        guard let speech = host.speaking else {
+            report.problem("The script says how speech is going, but the add-on hasn't called LedgeHost.speak(_:).")
+            return
+        }
+        let sentence = step.sentence ?? speech.start
+        guard speech.sentences.indices.contains(sentence) else { throw CLIError("There's no sentence \(sentence) in what it asked to read.") }
+        try await runtime.speech(Speech.Event(id: speech.id, state: state, sentence: sentence, problem: state == .failed ? "The check said so." : nil))
+        report.note("speech: \(state.rawValue) at \(sentence)")
         return
     }
     if let links = step.links {
@@ -227,6 +242,10 @@ private final class SimulatedHost: @unchecked Sendable {
     private var settings: [String: JSONValue] = [:]
     private var lastAction = Date.distantPast
     private var watching = false
+    private var reading: Speech?
+    private static let speechStatus = Speech.Status(voices: [.init(id: "check-natural", name: "Zoey", language: "en-US", isNatural: true),
+                                                              .init(id: "check-mac", name: "Samantha", language: "en-US", isNatural: false)],
+                                                    model: .init(state: .ready, bytes: 173_000_000))
     private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ledgekit-check-\(UUID().uuidString)")
     /// What Ledge would grant: the capabilities it knows, of those the manifest asks for.
     private let granted: Set<String>
@@ -245,6 +264,8 @@ private final class SimulatedHost: @unchecked Sendable {
 
     func isGranted(_ capability: String) -> Bool { granted.contains(capability) }
     var watchesKeys: Bool { lock.withLock { watching } }
+    /// The last text it asked to have read.
+    var speaking: Speech? { lock.withLock { reading } }
     func userActed() { lock.withLock { lastAction = Date() } }
     func cleanUp() { try? FileManager.default.removeItem(at: folder) }
 
@@ -322,6 +343,32 @@ private final class SimulatedHost: @unchecked Sendable {
             lock.withLock { watching = on }
             report.call(method, detail: "Ledge listens and passes on only the kind of key; no key is read in a check")
             return .bool(true)
+        case LedgeHost.Method.speak:
+            needs("0.40.0", "Reading aloud")
+            try require(Speech.capability)
+            guard let speech = try object["speech"]?.decode(Speech.self) else { throw CLIError("The speech is missing.") }
+            try speech.validate()
+            lock.withLock { reading = speech }
+            report.call(method, detail: "\(speech.sentences.count) sentences from \(speech.start); a check is silent")
+            return .bool(true)
+        case LedgeHost.Method.speechCommand:
+            needs("0.40.0", "Reading aloud")
+            try require(Speech.capability)
+            guard let command = try object["command"]?.decode(Speech.Command.self) else { throw CLIError("The command is missing.") }
+            report.call(method, detail: "\(command)")
+            return .bool(true)
+        case LedgeHost.Method.speechStatus:
+            needs("0.40.0", "Reading aloud")
+            try require(Speech.capability)
+            report.call(method, detail: "two stand-in voices")
+            return try JSONValue(encoding: Self.speechStatus)
+        case LedgeHost.Method.speechModel:
+            needs("0.40.0", "Reading aloud")
+            try require(Speech.capability)
+            guard let action = string("action").flatMap(VoiceTranscribe.ModelAction.init(rawValue:)) else { throw CLIError("Say download or delete.") }
+            if action == .download && !recent { report.problem("It asked to download the voices without the user just using a control. Ledge would refuse it.") }
+            report.call(method, detail: action == .download ? "Ledge would ask the user first; nothing downloads in a check" : "nothing to delete in a check")
+            return try JSONValue(encoding: Self.speechStatus)
         case LedgeHost.Method.configureVoiceTranscribe:
             needs("0.32.0", "Voice Transcribe")
             try require(VoiceTranscribe.capability)

@@ -64,6 +64,9 @@ public struct AddOnHandlers: Sendable {
     /// A key went down or came back up, in any app, after `LedgeHost.watchKeyPresses(true)` (LedgeKit 0.39.0). Only
     /// its kind arrives, never the letter. Needs `key-presses`. Runs in order with events, so return quickly.
     public var onKeyPress: @Sendable (KeyPress) async -> Void = { _ in }
+    /// How reading started with `LedgeHost.speak` is going (LedgeKit 0.40.0). Needs `speech`. Runs in order with
+    /// events, so return quickly.
+    public var onSpeech: @Sendable (Speech.Event) async -> Void = { _ in }
 
     var methods: [String: @Sendable (JSONValue) async throws -> JSONValue] = [:]
 
@@ -399,6 +402,13 @@ public enum AddOnSession {
                         continue
                     }
                     await handlers.onKeyPress(press)
+                    await send(.response(id: requestID, result: .bool(true), error: nil))
+                case Surface.speechMethod:
+                    guard active, let event = try? params.decode(Speech.Event.self) else {
+                        await send(.response(id: requestID, result: nil, error: "The add-on couldn't read how the speech is going."))
+                        continue
+                    }
+                    await handlers.onSpeech(event)
                     await send(.response(id: requestID, result: .bool(true), error: nil))
                 case Surface.pickedMethod:
                     guard active, let picked = try? params.decode(PickedItem.self) else {
