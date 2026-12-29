@@ -67,6 +67,9 @@ public struct AddOnHandlers: Sendable {
     /// How reading started with `LedgeHost.speak` is going (LedgeKit 0.40.0). Needs `speech`. Runs in order with
     /// events, so return quickly.
     public var onSpeech: @Sendable (Speech.Event) async -> Void = { _ in }
+    /// Captions started with `LedgeHost.startCaptions` came on, stopped or hit a problem (LedgeKit 0.41.0). Needs
+    /// `captions`. Runs in order with events, so return quickly.
+    public var onCaptions: @Sendable (Captions.Status) async -> Void = { _ in }
 
     var methods: [String: @Sendable (JSONValue) async throws -> JSONValue] = [:]
 
@@ -409,6 +412,13 @@ public enum AddOnSession {
                         continue
                     }
                     await handlers.onSpeech(event)
+                    await send(.response(id: requestID, result: .bool(true), error: nil))
+                case Surface.captionsMethod:
+                    guard active, let status = try? params.decode(Captions.Status.self) else {
+                        await send(.response(id: requestID, result: nil, error: "The add-on couldn't read how the captions are going."))
+                        continue
+                    }
+                    await handlers.onCaptions(status)
                     await send(.response(id: requestID, result: .bool(true), error: nil))
                 case Surface.pickedMethod:
                     guard active, let picked = try? params.decode(PickedItem.self) else {

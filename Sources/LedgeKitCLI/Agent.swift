@@ -124,6 +124,9 @@ Read this before changing anything, and keep to it.
 - **Speech** (0.40.0): Ledge reads sentences aloud. Declare `speech`, start with `LedgeHost.speak(_:)` right after the
   person asks, steer with `LedgeHost.speech(_:)` and follow along in `onSpeech`. `speechStatus()` lists the voices. A
   check is silent. Say how it goes with `{"speech": "speaking", "sentence": 1}` steps.
+- **Captions** (0.41.0): Ledge captions what the Mac is playing, under the notch. Declare `captions`, start with
+  `LedgeHost.startCaptions(_:)` right after the person asks, and follow along in `onCaptions`. The add-on never gets
+  the sound or the words. Say how it goes with `{"captions": "on"}` steps.
 - **Picker** (0.19.0): a floating panel on a shortcut, searching the add-on's items (emoji, symbols, snippets).
   Send `AddOnSession.show(picker:)` with sections of `PickerItem`s (text, label, keywords); Ledge searches the
   start of every word of the label and keywords (`PickerItem.matches`). `insert-text` lets Ledge type the pick into
