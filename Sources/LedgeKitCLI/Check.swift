@@ -73,11 +73,13 @@ func check(_ given: [String]) async throws -> Bool {
 /// {"type": "ls\n"} (into the terminal; a newline is Return), {"picked": "heart", "section": "smileys"} (from the picker),
 /// {"share": ["/path/a.png"], "destination": "pixel"} (from the shelf's share menu, or dropped on a list row),
 /// {"links": ["https://example.com"]} (dropped on the notch), {"key": "space"} (pressed and let go, in any app),
-/// {"speech": "speaking", "sentence": 1} (how the text it asked to be read is going).
+/// {"speech": "speaking", "sentence": 1} (how the text it asked to be read is going), {"captions": "off"} (captions
+/// came on, or the person stopped them).
 private struct Step: Decodable {
     var share: [String]?
     var links: [URL]?
     var key: KeyPress.Key?
+    var captions: Captions.Status.State?
     var speech: Speech.Event.State?
     var sentence: Int?
     var destination: String?
@@ -148,6 +150,17 @@ private func play(_ step: Step, on runtime: AddOnRuntime, host: SimulatedHost, r
         try await runtime.keyPress(KeyPress(key, isDown: true))
         try await runtime.keyPress(KeyPress(key, isDown: false))
         report.note("pressed a key: \(key.rawValue)")
+        return
+    }
+    if let state = step.captions {
+        guard host.captioning != nil else {
+            report.problem("The script says how captions are going, but the add-on hasn't called LedgeHost.startCaptions(_:).")
+            return
+        }
+        var status = SimulatedHost.captionsStatus
+        status.state = state
+        try await runtime.captions(status)
+        report.note("captions: \(state.rawValue)")
         return
     }
     if let state = step.speech {
@@ -243,6 +256,9 @@ private final class SimulatedHost: @unchecked Sendable {
     private var lastAction = Date.distantPast
     private var watching = false
     private var reading: Speech?
+    private var captions: Captions?
+    static let captionsStatus = Captions.Status(languages: [.init(id: "de-DE", isInstalled: false), .init(id: "en-US", isInstalled: true)],
+                                                translations: ["de", "en"])
     private static let speechStatus = Speech.Status(voices: [.init(id: "check-natural", name: "Zoey", language: "en-US", isNatural: true),
                                                               .init(id: "check-mac", name: "Samantha", language: "en-US", isNatural: false)],
                                                     model: .init(state: .ready, bytes: 173_000_000))
@@ -264,6 +280,8 @@ private final class SimulatedHost: @unchecked Sendable {
 
     func isGranted(_ capability: String) -> Bool { granted.contains(capability) }
     var watchesKeys: Bool { lock.withLock { watching } }
+    /// The captions it last started.
+    var captioning: Captions? { lock.withLock { captions } }
     /// The last text it asked to have read.
     var speaking: Speech? { lock.withLock { reading } }
     func userActed() { lock.withLock { lastAction = Date() } }
@@ -343,6 +361,26 @@ private final class SimulatedHost: @unchecked Sendable {
             lock.withLock { watching = on }
             report.call(method, detail: "Ledge listens and passes on only the kind of key; no key is read in a check")
             return .bool(true)
+        case LedgeHost.Method.startCaptions:
+            needs("0.41.0", "Captions")
+            try require(Captions.capability)
+            guard let value = try object["captions"]?.decode(Captions.self) else { throw CLIError("The captions are missing.") }
+            try value.validate()
+            if captioning == nil && !recent { report.problem("It started captions without the user just using a control. Ledge would refuse it.") }
+            lock.withLock { captions = value }
+            report.call(method, detail: "a check hears nothing")
+            return .bool(true)
+        case LedgeHost.Method.stopCaptions:
+            needs("0.41.0", "Captions")
+            try require(Captions.capability)
+            lock.withLock { captions = nil }
+            report.call(method, detail: "stopped")
+            return .bool(true)
+        case LedgeHost.Method.captionsStatus:
+            needs("0.41.0", "Captions")
+            try require(Captions.capability)
+            report.call(method, detail: "two stand-in languages")
+            return try JSONValue(encoding: Self.captionsStatus)
         case LedgeHost.Method.speak:
             needs("0.40.0", "Reading aloud")
             try require(Speech.capability)

@@ -21,6 +21,18 @@ the shortcut is taken. Ledge transcribes on the Mac with Apple's dictation model
 sees the text. Invalid options, an unknown language and older macOS are refused; session stop or capability
 revocation turns it off.
 
+## Captions (0.41.0)
+
+Live captions of what the Mac is playing, under the notch. Declare `captions`, require API 0.41.0 and call
+`LedgeHost.startCaptions(Captions(language: "de-DE", translateTo: "en"))` right after the person uses a control or the
+add-on's shortcut; Ledge refuses it otherwise. Call it again to change the options while they're on, and
+`LedgeHost.stopCaptions()` to end them. `handlers.onCaptions` gets a `Captions.Status` when they come on, stop (the
+person can stop them from the captions too) or hit a problem. `LedgeHost.captionsStatus()` lists the languages and
+whether macOS has them yet; one it doesn't have downloads from Apple the first time. It needs macOS 26.
+
+Ledge hears the Mac's sound, never a microphone, and does everything on the Mac. The add-on never gets the sound or the
+words, and nothing is saved. Captions stop when the session ends, the capability is revoked or the Mac sleeps.
+
 ## Reading aloud (0.40.0)
 
 For add-ons that read text to people. Declare `speech`, require API 0.40.0, split the text into sentences and call

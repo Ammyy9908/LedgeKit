@@ -165,6 +165,13 @@ public actor AddOnRuntime {
         try post(Surface.speechMethod, params: JSONValue(encoding: event))
     }
 
+    /// Tells the add-on how its captions are going (`ledge.captions`, LedgeKit 0.41.0), in the order called, without
+    /// waiting for the answer.
+    public func captions(_ status: Captions.Status) throws {
+        guard state == .running else { throw AddOnRuntimeError.notRunning }
+        try post(Surface.captionsMethod, params: JSONValue(encoding: status))
+    }
+
     /// Writes a request and doesn't wait: its answer, when it comes, matches nothing pending and is dropped.
     private func post(_ method: String, params: JSONValue) throws {
         guard let process else { throw AddOnRuntimeError.notRunning }
